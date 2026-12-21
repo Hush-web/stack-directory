@@ -8,11 +8,11 @@ import threading
 import pytest
 from fastapi.testclient import TestClient
 
-from app import data, main, submissions
+from app import data, main, perks, submissions
 from app.main import app
 from app.models import SubmissionCreate
 
-ROW_RE = re.compile(r'<tr data-href="(?:https?://[^/"]+)?/tools/([a-z0-9-]+)"')
+ROW_RE = re.compile(r'data-href="(?:https?://[^/"]+)?/tools/([a-z0-9-]+)"')
 
 BASE_SUMMARY = "Transactional email and broadcasts for indie SaaS founders."
 
@@ -36,9 +36,13 @@ def row_slugs(html: str) -> list[str]:
 def _clean_stores():
     submissions.reset_submissions()
     data.clear_alerts()
+    data.reset_tool_votes()
+    perks.reset_perks()
     yield
     submissions.reset_submissions()
     data.clear_alerts()
+    data.reset_tool_votes()
+    perks.reset_perks()
 
 
 @pytest.fixture
@@ -77,10 +81,36 @@ def test_submit_page_renders_form(client: TestClient):
         "Paid Starting Price",
         "Credit Card Required?",
         "Founder Email",
+        "Screenshots",
+        "YouTube Demo URL",
+        "Pass Offer",
+        "Promo Code",
+        "Redemption Instructions",
     ):
         assert label in body
-    for field in ("name", "website", "summary", "category", "free_tier_limit", "paid_starts_at", "cc_required", "founder_email"):
+    for field in (
+        "name",
+        "website",
+        "summary",
+        "category",
+        "free_tier_limit",
+        "paid_starts_at",
+        "cc_required",
+        "founder_email",
+        "screenshots",
+        "youtube_url",
+        "pass_offer",
+        "promo_code",
+        "redemption_note",
+    ):
         assert f'name="{field}"' in body
+    # Screenshots upload as multipart with client-side and server-side limits.
+    assert 'enctype="multipart/form-data"' in body
+    assert 'hx-encoding="multipart/form-data"' in body
+    assert 'type="file"' in body
+    assert 'accept="image/png,image/jpeg,image/webp"' in body
+    assert "Seven quick fields. We check every pricing page by hand before anything goes live." in body
+    assert "Up to 3 images" in body
     assert "<textarea" in body and 'id="submit-summary"' in body
     # Category dropdown offers every real category and no "All" option.
     assert '<option value="All"' not in body

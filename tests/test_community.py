@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from markupsafe import escape as html_escape
 
-from app import connections, data, discussions, main, reality_checks
+from app import connections, data, discussions, main, perks, reality_checks
 from app.main import app
 from app.models import DISCUSSION_CATEGORIES, DISCUSSION_FILTERS
 
@@ -72,12 +72,16 @@ def _clean_stores():
     reality_checks.reset_reality_checks()
     discussions.reset_discussions()
     connections.reset_connections()
+    perks.reset_perks()
     data.clear_alerts()
+    data.reset_tool_votes()
     yield
     reality_checks.reset_reality_checks()
     discussions.reset_discussions()
     connections.reset_connections()
+    perks.reset_perks()
     data.clear_alerts()
+    data.reset_tool_votes()
 
 
 @pytest.fixture
@@ -104,7 +108,7 @@ def test_reality_check_seed_data_spans_existing_tools():
     assert {"resend", "supabase", "twilio", "sendgrid"} <= slugs
     for check in checks:
         assert data.get_tool(check.tool_slug) is not None
-        assert 12 <= len(check.body) <= 300
+        assert 12 <= len(check.body) <= 350
         assert check.tag in ("Hidden Fee", "Free Tier Update", "Review", "Tip")
         assert check.helpful_count > 0
     # Resend and Supabase each carry more than one note.
@@ -114,12 +118,18 @@ def test_reality_check_seed_data_spans_existing_tools():
 
 def test_discussion_seed_data_covers_every_category():
     threads = discussions.list_threads()
-    assert len(threads) == 6
-    assert discussions.thread_count() == 6
+    assert len(threads) == 7
+    assert discussions.thread_count() == 7
     categories = {thread.category for thread in threads}
-    assert categories == {"Stack Question", "Price Change", "Show & Launch", "Agency / Collab"}
+    assert categories == {
+        "Feedback & Roasts",
+        "Stack Question",
+        "Price / Pass Alert",
+        "Show & Launch",
+        "Agency / Collab",
+    }
     assert all(thread.reply_count >= 1 for thread in threads)
-    assert discussions.reply_count() >= 6
+    assert discussions.reply_count() >= 14
     # A founder launch and an agency offer are seeded.
     assert any(t.author_role == "Founder" and t.category == "Show & Launch" for t in threads)
     assert any(t.author_role == "Agency" and t.category == "Agency / Collab" for t in threads)
@@ -136,7 +146,8 @@ def test_discussion_seed_data_covers_every_category():
 
 def test_tool_detail_renders_reality_checks_section(client: TestClient):
     body = client.get("/tools/resend").text
-    assert "Reality Checks &amp; Notes" in body
+    assert "Community Feedback &amp; Reality Checks" in body
+    assert 'id="feedback"' in body
     assert 'id="reality-checks"' in body
     assert 'id="reality-check-list"' in body
     assert 'id="reality-check-form-wrap"' in body
@@ -150,11 +161,11 @@ def test_tool_detail_renders_reality_checks_section(client: TestClient):
     assert "Helpful" in body
 
     # Section sits after Pros & Cons and before the closing main column/aside.
-    assert body.index("Pros &amp; Cons") < body.index("Reality Checks &amp; Notes")
+    assert body.index("Pros &amp; Cons") < body.index("Community Feedback &amp; Reality Checks")
 
     # A tool without notes still renders the empty state and the form.
     other = client.get("/tools/clerk").text
-    assert "Reality Checks &amp; Notes" in other
+    assert "Community Feedback &amp; Reality Checks" in other
     assert "No Reality Checks yet" in other
     assert "Add a Reality Check" in other
 
@@ -212,19 +223,19 @@ def test_create_reality_check_validation_htmx(client: TestClient):
     assert "Enter a display name" in body
     assert "Choose your role." in body
     assert "Choose a tag." in body
-    assert "Write a note between 12 and 300 characters." in body
+    assert "Write a note between 12 and 350 characters." in body
     assert 'aria-invalid="true"' in body
     assert 'hx-swap-oob' not in body
     assert len(reality_checks.list_checks("resend")) == 2
 
-    # Over-long note is rejected too.
+    # Over-long note is rejected too (the limit is 350 characters).
     too_long = client.post(
         "/tools/resend/reality-checks",
-        data={**CHECK_PAYLOAD, "body": "x" * 301},
+        data={**CHECK_PAYLOAD, "body": "x" * 351},
         headers={"HX-Request": "true"},
     )
     assert too_long.status_code == 422
-    assert "Write a note between 12 and 300 characters." in too_long.text
+    assert "Write a note between 12 and 350 characters." in too_long.text
 
 
 def test_create_reality_check_validation_plain_post_rerenders_page(client: TestClient):
@@ -234,10 +245,10 @@ def test_create_reality_check_validation_plain_post_rerenders_page(client: TestC
     )
     assert response.status_code == 422
     body = response.text
-    assert "Reality Checks &amp; Notes" in body
+    assert "Community Feedback &amp; Reality Checks" in body
     assert "Enter a display name" in body
     assert "Choose your role." in body
-    assert "Write a note between 12 and 300 characters." in body
+    assert "Write a note between 12 and 350 characters." in body
     # The rest of the detail page is still intact.
     assert "Pros &amp; Cons" in body
     assert len(reality_checks.list_checks("resend")) == 2
@@ -343,7 +354,7 @@ def test_discussions_index_lists_seeded_threads(client: TestClient):
         assert label in text
         expected_href = "/discussions" if key == "all" else f"/discussions?category={key}"
         assert f'href="{expected_href}"' in links
-    assert re.search(r">6</span>\s*threads", body)
+    assert re.search(r">7</span>\s*threads", body)
     for thread in discussions.list_threads():
         assert html_escape(thread.title) in body
         assert thread.author_name in text
@@ -363,8 +374,9 @@ def test_discussions_index_lists_seeded_threads(client: TestClient):
 @pytest.mark.parametrize(
     ("key", "label"),
     [
+        ("feedback-roasts", "Feedback & Roasts"),
         ("stack-question", "Stack Question"),
-        ("price-change", "Price Change"),
+        ("price-pass-alert", "Price / Pass Alert"),
         ("show-launch", "Show & Launch"),
         ("agency-collab", "Agency / Collab"),
     ],
@@ -388,7 +400,7 @@ def test_discussions_category_filter(client: TestClient, key: str, label: str):
 
 def test_discussions_unknown_filter_falls_back_to_all(client: TestClient):
     body = client.get("/discussions?category=not-a-category").text
-    assert re.search(r">6</span>\s*threads", body)
+    assert re.search(r">7</span>\s*threads", body)
     for thread in discussions.list_threads():
         assert html_escape(thread.title) in body
     assert "not-a-category" not in body
@@ -490,7 +502,7 @@ def test_create_discussion_redirects_to_new_thread(client: TestClient):
     response = client.post("/discussions/new", data=THREAD_PAYLOAD, follow_redirects=False)
     assert response.status_code == 303
     location = response.headers["location"]
-    assert location.startswith("/discussions/th-0007")
+    assert location.startswith("/discussions/th-0008")
     assert "notice=posted" in location
 
     detail = client.get(location)
@@ -507,7 +519,7 @@ def test_create_discussion_redirects_to_new_thread(client: TestClient):
 
     # The new thread is newest-first on the listing, and the email stays private.
     listing = client.get("/discussions").text
-    assert re.search(r">7</span>\s*threads", listing)
+    assert re.search(r">8</span>\s*threads", listing)
     assert listing.index(THREAD_PAYLOAD["title"]) < listing.index(html_escape(discussions.get_thread("th-0001").title))
     assert "private-thread@example.com" not in listing
     for page in ("/", "/discussions/new", "/tools/resend", "/discussions?category=stack-question"):
@@ -527,7 +539,7 @@ def test_create_discussion_can_omit_optional_fields(client: TestClient):
     }
     response = client.post("/discussions/new", data=payload, follow_redirects=False)
     assert response.status_code == 303
-    thread = discussions.get_thread("th-0007")
+    thread = discussions.get_thread("th-0008")
     assert thread.author_url is None
     assert thread.tool_slug is None
     detail = client.get(response.headers["location"]).text
@@ -560,14 +572,14 @@ def test_create_discussion_validation_errors(client: TestClient):
     assert 'value="short"' in body
     assert "not-an-email" in body
     assert "not a url" in body
-    assert discussions.thread_count() == 6
+    assert discussions.thread_count() == 7
 
 
 def test_create_discussion_rejects_unknown_tool_slug(client: TestClient):
     response = client.post("/discussions/new", data={**THREAD_PAYLOAD, "tool_slug": "not-a-tool"})
     assert response.status_code == 422
     assert "Choose a tool from the list." in response.text
-    assert discussions.thread_count() == 6
+    assert discussions.thread_count() == 7
 
 
 # ---------------------------------------------------------------------------
@@ -649,7 +661,7 @@ def test_connect_page_renders_for_tool_with_founder_contact(client: TestClient):
         assert f'name="{field}"' in body
     for role in ("User / Builder", "Founder", "Agency"):
         assert f'<option value="{role}"' in body
-    for reason in ("Feedback / Question", "Founder Collab", "Agency / Service Pitch", "Partnership"):
+    for reason in ("Feedback / Question", "Founder Collab", "Agency / Service", "Partnership"):
         assert f'<option value="{reason}"' in body
     assert "Shared only with the recipient. Never displayed publicly." in body
 

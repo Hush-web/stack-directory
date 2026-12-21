@@ -23,6 +23,7 @@ __all__ = [
     "RealityCheckNotFound",
     "add_check",
     "check_count",
+    "check_counts",
     "get_check",
     "list_checks",
     "reset_reality_checks",
@@ -198,6 +199,16 @@ def toggle_helpful(check_id: str, *, already_voted: bool) -> tuple[RealityCheck,
 def check_count() -> int:
     with _lock:
         return len(_checks)
+
+
+def check_counts() -> dict[str, int]:
+    """Number of Reality Checks per tool slug (for directory feed rows)."""
+
+    with _lock:
+        counts: dict[str, int] = {}
+        for check in _checks.values():
+            counts[check.tool_slug] = counts.get(check.tool_slug, 0) + 1
+        return counts
 
 
 def reset_reality_checks() -> None:

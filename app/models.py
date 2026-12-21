@@ -8,8 +8,10 @@ queries without touching routes or templates.
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 from typing import Literal
+from urllib.parse import parse_qs, urlparse
 
 from pydantic import (
     BaseModel,
@@ -48,6 +50,79 @@ Category = Literal[
 FreeTierKind = Literal["standing", "trial", "none"]
 
 SLUG_PATTERN = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
+
+# ---------------------------------------------------------------------------
+# YouTube demo helpers
+# ---------------------------------------------------------------------------
+
+_YOUTUBE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
+_YOUTUBE_HOSTS = frozenset(
+    {
+        "youtube.com",
+        "www.youtube.com",
+        "m.youtube.com",
+        "music.youtube.com",
+        "youtube-nocookie.com",
+        "www.youtube-nocookie.com",
+        "youtu.be",
+        "www.youtu.be",
+    }
+)
+
+
+def extract_youtube_video_id(value: str | None) -> str | None:
+    """Return the 11-character video id for a supported YouTube URL.
+
+    Accepts ``youtube.com/watch?v=...``, ``youtu.be/...``, ``youtube.com/shorts/...``
+    (plus ``/embed/`` and ``/live/`` links). Returns ``None`` for anything else,
+    including non-YouTube hosts, so callers can reject invalid demo URLs.
+    """
+
+    if not value or not isinstance(value, str):
+        return None
+    candidate = value.strip()
+    if not candidate:
+        return None
+    if "://" not in candidate:
+        candidate = "https://" + candidate.lstrip("/")
+    try:
+        parsed = urlparse(candidate)
+    except ValueError:
+        return None
+    host = (parsed.hostname or "").casefold()
+    if parsed.scheme not in {"http", "https"} or host not in _YOUTUBE_HOSTS:
+        return None
+    path = parsed.path.strip("/")
+    segments = [segment for segment in path.split("/") if segment]
+    video_id = ""
+    if host in {"youtu.be", "www.youtu.be"}:
+        video_id = segments[0] if segments else ""
+    elif segments[:1] == ["watch"]:
+        video_id = (parse_qs(parsed.query).get("v") or [""])[0]
+    elif segments[:1] in (["shorts"], ["embed"], ["live"]) and len(segments) >= 2:
+        video_id = segments[1]
+    video_id = video_id.strip()
+    if not _YOUTUBE_ID_RE.match(video_id):
+        return None
+    return video_id
+
+
+def normalize_youtube_url(value: object) -> object:
+    """Validate and canonicalise an optional YouTube URL for storage."""
+
+    if value is None:
+        return None
+    if isinstance(value, str):
+        candidate = value.strip()
+        if not candidate:
+            return None
+        if len(candidate) > 208:
+            raise ValueError("YouTube URL is too long.")
+        video_id = extract_youtube_video_id(candidate)
+        if video_id is None:
+            raise ValueError("Enter a valid YouTube URL (youtube.com/watch, youtu.be or youtube.com/shorts).")
+        return f"https://www.youtube.com/watch?v={video_id}"
+    return value
 
 
 class PricingTier(BaseModel):
@@ -110,6 +185,13 @@ class APITool(BaseModel):
     latency: str = Field(min_length=1, max_length=32)
     uptime: str = Field(min_length=1, max_length=16)
 
+    # Rich listing extras (screenshots, embedded demo, optional 7-Day Pass)
+    screenshots: list[str] = Field(default_factory=list, max_length=3)
+    youtube_url: str | None = None
+    pass_offer: str = Field(default="", max_length=60)
+    promo_code: str = Field(default="", max_length=40)
+    redemption_note: str = Field(default="", max_length=240)
+
     # Directory presentation
     is_featured: bool = False
     is_promoted: bool = False
@@ -129,10 +211,36 @@ class APITool(BaseModel):
                 cleaned.append(slug)
         return cleaned
 
+    @field_validator("screenshots")
+    @classmethod
+    def _clean_screenshots(cls, value: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        for shot in value:
+            shot = shot.strip()
+            if shot and shot not in cleaned:
+                cleaned.append(shot)
+        if len(cleaned) > 3:
+            raise ValueError("Upload up to 3 screenshots.")
+        return cleaned
+
+    @field_validator("youtube_url", mode="before")
+    @classmethod
+    def _clean_youtube(cls, value: object) -> object:
+        return normalize_youtube_url(value)
+
+    @field_validator("pass_offer", "promo_code", "redemption_note", mode="before")
+    @classmethod
+    def _collapse_pass_text(cls, value: object) -> object:
+        if isinstance(value, str):
+            return " ".join(value.split())
+        return value
+
     @model_validator(mode="after")
     def _no_self_comparison(self) -> "APITool":
         if self.slug in self.comparisons:
             raise ValueError("A tool cannot be compared with itself.")
+        if bool(self.pass_offer) != bool(self.promo_code):
+            raise ValueError("Add both a pass offer and a promo code, or leave both blank.")
         return self
 
     # -- Presentation helpers -------------------------------------------------
@@ -180,6 +288,18 @@ class APITool(BaseModel):
         """Curated seed listings are never community submissions."""
 
         return False
+
+    @property
+    def has_pass(self) -> bool:
+        return bool(self.pass_offer and self.promo_code)
+
+    @property
+    def youtube_video_id(self) -> str | None:
+        return extract_youtube_video_id(self.youtube_url)
+
+    @property
+    def has_demo(self) -> bool:
+        return self.youtube_video_id is not None
 
 
 class AlertSignup(BaseModel):
@@ -231,12 +351,46 @@ class SubmissionCreate(BaseModel):
     cc_required: bool
     founder_email: EmailStr
 
-    @field_validator("name", "summary", "free_tier_limit", "paid_starts_at", mode="before")
+    # Optional rich listing extras.
+    screenshots: list[str] = Field(default_factory=list, max_length=3)
+    youtube_url: str | None = None
+    pass_offer: str = Field(default="", max_length=60)
+    promo_code: str = Field(default="", max_length=40)
+    redemption_note: str = Field(default="", max_length=240)
+
+    @field_validator("name", "summary", "free_tier_limit", "paid_starts_at", "pass_offer", "promo_code", "redemption_note", mode="before")
     @classmethod
     def _collapse_whitespace(cls, value: object) -> object:
         if isinstance(value, str):
             return " ".join(value.split())
         return value
+
+    @field_validator("screenshots")
+    @classmethod
+    def _safe_screenshots(cls, value: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        for shot in value:
+            shot = shot.strip()
+            if not shot:
+                continue
+            if not re.match(r"^/static/uploads/[a-z0-9][a-z0-9._-]*\.(png|jpg|jpeg|webp|svg)$", shot):
+                raise ValueError("Invalid screenshot path.")
+            if shot not in cleaned:
+                cleaned.append(shot)
+        if len(cleaned) > 3:
+            raise ValueError("Upload up to 3 screenshots.")
+        return cleaned
+
+    @field_validator("youtube_url", mode="before")
+    @classmethod
+    def _clean_youtube(cls, value: object) -> object:
+        return normalize_youtube_url(value)
+
+    @model_validator(mode="after")
+    def _pass_fields_pair(self) -> "SubmissionCreate":
+        if bool(self.pass_offer) != bool(self.promo_code):
+            raise ValueError("Add both a pass offer and a promo code, or leave both blank.")
+        return self
 
     @field_validator("website", mode="before")
     @classmethod
@@ -301,6 +455,18 @@ class ToolSubmission(SubmissionCreate):
     def website_host(self) -> str:
         return str(self.website.host or "").removeprefix("www.")
 
+    @property
+    def has_pass(self) -> bool:
+        return bool(self.pass_offer and self.promo_code)
+
+    @property
+    def youtube_video_id(self) -> str | None:
+        return extract_youtube_video_id(self.youtube_url)
+
+    @property
+    def has_demo(self) -> bool:
+        return self.youtube_video_id is not None
+
     @staticmethod
     def _stamp(value: datetime | None) -> str:
         if value is None:
@@ -338,6 +504,11 @@ class CommunityTool(BaseModel):
     last_verified: str = Field(min_length=1, max_length=24)
     reviewed_on: str = Field(min_length=1, max_length=32)
     submission_id: str = Field(pattern=SUBMISSION_ID_PATTERN)
+    screenshots: list[str] = Field(default_factory=list, max_length=3)
+    youtube_url: str | None = None
+    pass_offer: str = Field(default="", max_length=60)
+    promo_code: str = Field(default="", max_length=40)
+    redemption_note: str = Field(default="", max_length=240)
 
     @classmethod
     def from_submission(cls, submission: ToolSubmission, *, slug: str, published_at: datetime) -> "CommunityTool":
@@ -353,6 +524,11 @@ class CommunityTool(BaseModel):
             last_verified=f"{published_at:%b} {published_at.year}",
             reviewed_on=f"{published_at:%b} {published_at.day}, {published_at.year}",
             submission_id=submission.id,
+            screenshots=list(submission.screenshots),
+            youtube_url=submission.youtube_url,
+            pass_offer=submission.pass_offer,
+            promo_code=submission.promo_code,
+            redemption_note=submission.redemption_note,
         )
 
     # -- Identity & table summary ---------------------------------------------
@@ -372,6 +548,18 @@ class CommunityTool(BaseModel):
         # Every approved submission carries a private founder email, so the
         # detail page can offer the moderated Connect flow.
         return True
+
+    @property
+    def has_pass(self) -> bool:
+        return bool(self.pass_offer and self.promo_code)
+
+    @property
+    def youtube_video_id(self) -> str | None:
+        return extract_youtube_video_id(self.youtube_url)
+
+    @property
+    def has_demo(self) -> bool:
+        return self.youtube_video_id is not None
 
     @property
     def icon(self) -> str:
@@ -478,35 +666,56 @@ class CommunityTool(BaseModel):
 # SQL schema never need a translation table.
 AuthorRole = Literal["Founder", "Builder", "Agency"]
 RealityCheckTag = Literal["Hidden Fee", "Free Tier Update", "Review", "Tip"]
-DiscussionCategory = Literal["Stack Question", "Price Change", "Show & Launch", "Agency / Collab"]
+DiscussionCategory = Literal[
+    "Feedback & Roasts", "Stack Question", "Price / Pass Alert", "Show & Launch", "Agency / Collab"
+]
 SenderRole = Literal["User / Builder", "Founder", "Agency"]
-ConnectReason = Literal["Feedback / Question", "Founder Collab", "Agency / Service Pitch", "Partnership"]
+ConnectReason = Literal["Feedback / Question", "Founder Collab", "Agency / Service", "Partnership"]
 ConnectionStatus = Literal["pending", "forwarded", "dismissed"]
 ConnectTargetKind = Literal["tool", "discussion"]
 
 AUTHOR_ROLES: tuple[str, ...] = ("Builder", "Founder", "Agency")
 REALITY_CHECK_TAGS: tuple[str, ...] = ("Hidden Fee", "Free Tier Update", "Review", "Tip")
-DISCUSSION_CATEGORIES: tuple[str, ...] = ("Stack Question", "Price Change", "Show & Launch", "Agency / Collab")
+DISCUSSION_CATEGORIES: tuple[str, ...] = (
+    "Feedback & Roasts",
+    "Stack Question",
+    "Price / Pass Alert",
+    "Show & Launch",
+    "Agency / Collab",
+)
 SENDER_ROLES: tuple[str, ...] = ("User / Builder", "Founder", "Agency")
-CONNECT_REASONS: tuple[str, ...] = ("Feedback / Question", "Founder Collab", "Agency / Service Pitch", "Partnership")
+CONNECT_REASONS: tuple[str, ...] = ("Feedback / Question", "Founder Collab", "Agency / Service", "Partnership")
 
 # Filter-pill keys for /discussions. Keys keep the URLs short and readable;
 # ``all`` is the default. Unknown keys fall back to ``all``.
 DISCUSSION_FILTERS: tuple[tuple[str, str], ...] = (
     ("all", "All"),
+    ("feedback-roasts", "Feedback & Roasts"),
     ("stack-question", "Stack Question"),
-    ("price-change", "Price Change"),
+    ("price-pass-alert", "Price / Pass Alert"),
     ("show-launch", "Show & Launch"),
     ("agency-collab", "Agency / Collab"),
 )
 DISCUSSION_CATEGORY_KEYS: dict[str, str] = {
+    "Feedback & Roasts": "feedback-roasts",
     "Stack Question": "stack-question",
-    "Price Change": "price-change",
+    "Price / Pass Alert": "price-pass-alert",
     "Show & Launch": "show-launch",
     "Agency / Collab": "agency-collab",
 }
+DISCUSSION_CATEGORY_SHORT_LABELS: dict[str, str] = {
+    "Feedback & Roasts": "Feedback",
+    "Stack Question": "Stack Question",
+    "Price / Pass Alert": "Price Alert",
+    "Show & Launch": "Show & Launch",
+    "Agency / Collab": "Agency / Collab",
+}
+_DISCUSSION_FILTER_ALIASES: dict[str, str] = {
+    "price-change": "price-pass-alert",
+    "feedback": "feedback-roasts",
+}
 
-MAX_NOTE_LENGTH = 300
+MAX_NOTE_LENGTH = 350
 MIN_NOTE_LENGTH = 12
 MAX_DISCUSSION_TITLE = 120
 MIN_DISCUSSION_TITLE = 8
@@ -538,6 +747,7 @@ def normalize_discussion_filter(value: str | None) -> str:
     if not value:
         return "all"
     wanted = value.strip().casefold()
+    wanted = _DISCUSSION_FILTER_ALIASES.get(wanted, wanted)
     for key, label in DISCUSSION_FILTERS:
         if wanted in {key, label.casefold()}:
             return key
@@ -752,6 +962,10 @@ class DiscussionThread(DiscussionCreate):
     def category_key(self) -> str:
         return discussion_category_key(self.category)
 
+    @property
+    def category_short_label(self) -> str:
+        return DISCUSSION_CATEGORY_SHORT_LABELS.get(self.category, self.category)
+
 
 class DiscussionReplyCreate(BaseModel):
     """Fields for a flat reply on a thread. ``author_email`` is private."""
@@ -917,3 +1131,40 @@ class ConnectionRequest(ConnectRequestCreate):
     @property
     def handled_stamp(self) -> str:
         return _human_stamp(self.handled_at)
+
+
+# ---------------------------------------------------------------------------
+# 4. 7-Day Pass claims (email gate; email stays private)
+# ---------------------------------------------------------------------------
+
+PERK_CLAIM_ID_PATTERN = r"^prk-[0-9]{4,}$"
+
+
+class PerkClaimCreate(BaseModel):
+    """The email a visitor submits to unlock a tool's 7-Day Pass."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    tool_slug: str = Field(pattern=SLUG_PATTERN, max_length=64)
+    email: EmailStr
+
+
+class PerkClaim(PerkClaimCreate):
+    """A stored pass claim. The email is private and never shown publicly."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid", str_strip_whitespace=True)
+
+    id: str = Field(pattern=PERK_CLAIM_ID_PATTERN)
+    claimed_at: datetime
+
+    @property
+    def claimed_label(self) -> str:
+        return time_ago_label(self.claimed_at)
+
+    @property
+    def claimed_iso(self) -> str:
+        return _iso_stamp(self.claimed_at)
+
+    @property
+    def claimed_stamp(self) -> str:
+        return _human_stamp(self.claimed_at)

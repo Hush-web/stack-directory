@@ -1,64 +1,74 @@
 {% from "partials/icons.html" import tool_icon %}
+{% set voted_ids = tool_voted_ids|default([]) %}
+{% set check_counts = check_counts|default({}) %}
+{% set tool_upvote_counts = tool_upvote_counts|default({}) %}
 {% for tool in tools %}
-<tr data-href="{{ url_for('tool_detail', slug=tool.slug) }}" class="group cursor-pointer transition-colors {{ 'bg-amber-50/50 hover:bg-amber-50/80' if tool.row_is_highlighted else 'bg-white hover:bg-slate-50/80' }}">
-  <td class="py-3.5 pl-5 pr-3">
-    <div class="flex items-center gap-3">
-      <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-900">
-        {{ tool_icon(tool.icon, 'h-[18px] w-[18px]') }}
-      </span>
-      <div class="min-w-0">
-        <div class="flex items-center gap-2">
-          <a href="{{ url_for('tool_detail', slug=tool.slug) }}" class="min-w-0 truncate rounded-sm text-[14px] font-semibold leading-5 tracking-[-0.01em] text-slate-900 hover:underline hover:decoration-slate-300 hover:underline-offset-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20">{{ tool.name }}</a>
+<article data-href="{{ url_for('tool_detail', slug=tool.slug) }}" data-tool-slug="{{ tool.slug }}" class="group cursor-pointer p-4 transition-colors sm:p-5 {{ 'bg-amber-50/40 hover:bg-amber-50/70' if tool.row_is_highlighted else 'bg-white hover:bg-slate-50/70' }}">
+  <div class="flex flex-col gap-4 sm:flex-row sm:items-start">
+    <div class="flex min-w-0 flex-1 items-start gap-3.5">
+      <a href="{{ url_for('tool_detail', slug=tool.slug) }}" class="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-900 transition-colors group-hover:border-slate-300" aria-label="{{ tool.name }} details">
+        {{ tool_icon(tool.icon, 'h-5 w-5') }}
+      </a>
+      <div class="min-w-0 flex-1">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <a href="{{ url_for('tool_detail', slug=tool.slug) }}" class="rounded-sm text-[15px] font-semibold leading-6 tracking-[-0.01em] text-slate-900 hover:underline hover:decoration-slate-300 hover:underline-offset-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20">{{ tool.name }}</a>
           {% if tool.badge_label %}
           <span class="inline-flex shrink-0 items-center rounded-full border border-amber-200/80 bg-amber-100/70 px-2 py-0.5 text-[10.5px] font-semibold leading-4 text-amber-800">{{ tool.badge_label }}</span>
+          {% endif %}
+          {% if tool.has_pass %}
+          <span class="inline-flex shrink-0 items-center gap-1 rounded-full border border-indigo-100 bg-indigo-50 px-2 py-0.5 text-[10.5px] font-semibold leading-4 text-indigo-700" title="Unlock 7 days of premium for free">
+            <i data-lucide="ticket" class="h-3 w-3" aria-hidden="true"></i>
+            7-Day Pass Available
+          </span>
+          {% endif %}
+          {% if tool.has_demo %}
+          <span class="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10.5px] font-semibold leading-4 text-slate-600">
+            <i data-lucide="play" class="h-3 w-3" aria-hidden="true"></i>
+            Video Demo
+          </span>
           {% endif %}
           {% if tool.is_trial %}
           <span class="inline-flex shrink-0 items-center rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10.5px] font-semibold leading-4 text-slate-600" title="Time-limited trial, not a standing free tier">Trial</span>
           {% endif %}
         </div>
-        <p class="mt-0.5 max-w-[190px] truncate text-[12.5px] leading-5 text-slate-500 xl:max-w-[215px]" title="{{ tool.tagline }}">{{ tool.tagline }}</p>
+        <p class="mt-1 truncate text-[13px] leading-5 text-slate-500" title="{{ tool.tagline }}">{{ tool.tagline }}</p>
+        <div class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] leading-5 text-slate-500">
+          <span class="inline-flex items-center whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium leading-4 text-slate-600">{{ tool.category }}</span>
+          <span class="font-medium tabular-nums text-slate-700">{{ tool.free_tier_limit }}</span>
+          <span aria-hidden="true" class="text-slate-300">·</span>
+          <span class="tabular-nums">{{ tool.paid_starts_at }}</span>
+          <span aria-hidden="true" class="text-slate-300">·</span>
+          {% if tool.cc_required %}
+          <span class="font-medium text-red-600">CC Needed for Free</span>
+          {% else %}
+          <span class="font-medium text-emerald-700">No CC Required</span>
+          {% endif %}
+          <span aria-hidden="true" class="text-slate-300">·</span>
+          <span class="text-slate-500">{{ tool.free_tier_note }}</span>
+        </div>
       </div>
     </div>
-  </td>
-  <td class="px-4 py-3.5">
-    <span class="inline-flex items-center whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-1 text-[11.5px] font-medium leading-4 text-slate-600">{{ tool.category }}</span>
-  </td>
-  <td class="px-4 py-3.5">
-    <div class="whitespace-nowrap text-[13px] font-semibold leading-5 tabular-nums text-slate-900">{{ tool.free_tier_limit }}</div>
-    <div class="mt-0.5 max-w-[232px] text-[11.5px] leading-4 tabular-nums text-slate-500">{{ tool.free_tier_note }}</div>
-  </td>
-  <td class="whitespace-nowrap px-4 py-3.5 text-[13px] font-medium leading-5 tabular-nums text-slate-800">{{ tool.paid_starts_at }}</td>
-  <td class="px-4 py-3.5">
-    {% if tool.cc_required %}
-    <span class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-red-100 bg-red-50 px-2.5 py-1 text-[11.5px] font-medium leading-4 text-red-600">
-      <span class="h-1.5 w-1.5 rounded-full bg-red-500" aria-hidden="true"></span>
-      CC Needed for Free
-    </span>
-    {% else %}
-    <span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-[11.5px] font-medium leading-4 text-emerald-700">
-      <i data-lucide="check" class="h-3 w-3" aria-hidden="true"></i>
-      No CC Required
-    </span>
-    {% endif %}
-  </td>
-  <td class="whitespace-nowrap px-4 py-3.5">
-    <span class="inline-flex items-center whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-1 text-[11.5px] font-medium leading-4 tabular-nums text-slate-600">{{ tool.last_verified }}</span>
-  </td>
-  <td class="whitespace-nowrap py-3.5 pl-3 pr-5 text-right">
-    <a href="{{ url_for('tool_detail', slug=tool.slug) }}" class="inline-flex h-8 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 text-[12px] font-semibold leading-none text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20">View Details <i data-lucide="arrow-up-right" class="h-3.5 w-3.5 text-slate-400" aria-hidden="true"></i></a>
-  </td>
-</tr>
-{% else %}
-<tr>
-  <td colspan="7" class="px-6 py-16 text-center">
-    <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-400">
-      <i data-lucide="search-x" class="h-5 w-5" aria-hidden="true"></i>
+
+    <div class="flex shrink-0 items-center gap-2 self-stretch sm:self-center">
+      <a href="{{ url_for('tool_detail', slug=tool.slug) }}#feedback" class="metric-btn" title="Community Feedback &amp; Reality Checks for {{ tool.name }}" aria-label="{{ check_counts.get(tool.slug, 0) }} Reality Checks for {{ tool.name }}">
+        <i data-lucide="message-square" class="h-3.5 w-3.5 text-slate-400" aria-hidden="true"></i>
+        <span class="tabular-nums">{{ check_counts.get(tool.slug, 0) }}</span>
+        <span class="hidden text-[11px] font-medium text-slate-500 xl:inline">Feedback</span>
+      </a>
+      {% set upvotes = tool_upvote_counts.get(tool.slug, 0) %}
+      {% include "partials/tool_upvote.html" %}
     </div>
-    <h3 class="mt-4 text-sm font-semibold tracking-[-0.01em] text-slate-900">No SaaS tools match your filters</h3>
-    <p class="mx-auto mt-1 max-w-sm text-[13px] leading-5 text-slate-500">Try a broader keyword or remove a filter to see more free-tier SaaS tools.</p>
-    <button type="button" data-clear-filters class="mt-4 inline-flex h-9 items-center justify-center rounded-lg border border-slate-300 bg-white px-3.5 text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20">Clear all filters</button>
-  </td>
-</tr>
+  </div>
+</article>
+{% else %}
+<div class="px-6 py-16 text-center">
+  <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-400">
+    <i data-lucide="search-x" class="h-5 w-5" aria-hidden="true"></i>
+  </div>
+  <h3 class="mt-4 text-sm font-semibold tracking-[-0.01em] text-slate-900">No SaaS tools match your filters</h3>
+  <p class="mx-auto mt-1 max-w-sm text-[13px] leading-5 text-slate-500">Try a broader keyword or remove a filter to see more free-tier SaaS tools.</p>
+  <button type="button" data-clear-filters class="mt-4 inline-flex h-9 items-center justify-center rounded-lg border border-slate-300 bg-white px-3.5 text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20">Clear all filters</button>
+</div>
 {% endfor %}
 {% if oob %}
 <span id="result-count" hx-swap-oob="innerHTML">{{ count }}</span>

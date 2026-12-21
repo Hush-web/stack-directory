@@ -8,9 +8,9 @@ and ``id, thread_id, author_name, author_role, author_url, author_email, body,
 created_at``). ``author_email`` is private: it is stored for moderation and
 never copied into a public template context.
 
-Seed threads cover all four post types (Stack Question, Price Change,
-Show & Launch, Agency / Collab); ``reset_discussions`` restores them and is
-used between tests.
+Seed threads cover all five post types (Feedback & Roasts, Stack Question,
+Price / Pass Alert, Show & Launch, Agency / Collab); ``reset_discussions``
+restores them and is used between tests.
 """
 
 from __future__ import annotations
@@ -38,6 +38,7 @@ __all__ = [
     "reset_discussions",
     "thread_count",
     "toggle_upvote",
+    "trending_threads",
 ]
 
 
@@ -69,7 +70,7 @@ _SEED_THREADS: tuple[dict[str, object], ...] = (
     {
         "id": "th-0002",
         "title": "Supabase free projects now pause after 7 idle days — worth planning around",
-        "category": "Price Change",
+        "category": "Price / Pass Alert",
         "author_name": "Priya Nair",
         "author_role": "Agency",
         "author_url": "https://priyanair.studio",
@@ -147,7 +148,7 @@ _SEED_THREADS: tuple[dict[str, object], ...] = (
     {
         "id": "th-0006",
         "title": "Twilio's trial credit is 30 days — don't put a long pilot on it without a plan",
-        "category": "Price Change",
+        "category": "Price / Pass Alert",
         "author_name": "Marcus Bell",
         "author_role": "Founder",
         "author_url": None,
@@ -161,6 +162,25 @@ _SEED_THREADS: tuple[dict[str, object], ...] = (
         ),
         "upvotes": 9,
         "ago": timedelta(days=6, hours=3),
+    },
+    {
+        "id": "th-0007",
+        "title": "Roast my pricing page: does the free tier read as genuinely free?",
+        "category": "Feedback & Roasts",
+        "author_name": "Elena Voss",
+        "author_role": "Founder",
+        "author_url": None,
+        "author_email": "elena@example.com",
+        "tool_slug": "uploadcare",
+        "body": (
+            "I rebuilt our pricing page around the free tier this week: no card, "
+            "1 GB storage, and the limits written in plain sentences instead of a "
+            "feature matrix. I'd love a blunt roast — is anything still hiding "
+            "the real ceiling, and would you trust the free plan from this page?\n\n"
+            "Be harsh. Vague politeness doesn't help me ship a better page."
+        ),
+        "upvotes": 27,
+        "ago": timedelta(hours=9),
     },
 )
 
@@ -332,6 +352,20 @@ _SEED_REPLIES: tuple[dict[str, object], ...] = (
         ),
         "ago": timedelta(days=6, hours=1),
     },
+    {
+        "id": "rep-0014",
+        "thread_id": "th-0007",
+        "author_name": "Maya Okafor",
+        "author_role": "Builder",
+        "author_url": None,
+        "author_email": "maya.okafor@example.com",
+        "body": (
+            "The plain-language limits are a big improvement. One roast: put the "
+            "overage price next to the 1 GB line so nobody discovers it after "
+            "the first busy week."
+        ),
+        "ago": timedelta(hours=7),
+    },
 )
 
 
@@ -382,6 +416,15 @@ def list_threads(category: str | None = None) -> list[DiscussionThread]:
         items = [item for item in items if item.category_key == selected]
     items.sort(key=lambda item: (item.created_at, item.id), reverse=True)
     return items
+
+
+def trending_threads(limit: int = 6) -> list[DiscussionThread]:
+    """Most active threads first: upvotes, then replies, then recency."""
+
+    with _lock:
+        items = list(_threads.values())
+    items.sort(key=lambda item: (item.upvotes, item.reply_count, item.created_at, item.id), reverse=True)
+    return items[: max(0, limit)]
 
 
 def get_thread(thread_id: str) -> DiscussionThread | None:

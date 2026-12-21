@@ -6,6 +6,8 @@
 {% macro role_badge(role) -%}
 {%- if role == 'Founder' -%}
 <span class="inline-flex items-center whitespace-nowrap rounded-full border border-indigo-100 bg-indigo-50 px-2 py-0.5 text-[10.5px] font-semibold leading-4 text-indigo-700">{{ role }}</span>
+{%- elif role == 'Agency' -%}
+<span class="inline-flex items-center whitespace-nowrap rounded-full border border-amber-200/80 bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold leading-4 text-amber-700">{{ role }}</span>
 {%- else -%}
 <span class="inline-flex items-center whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-semibold leading-4 text-slate-600">{{ role }}</span>
 {%- endif -%}
@@ -23,16 +25,20 @@
 {%- endif -%}
 {%- endmacro %}
 
-{% macro category_badge(category) -%}
-{%- if category == 'Stack Question' -%}
-<span class="inline-flex items-center whitespace-nowrap rounded-full border border-indigo-100 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold leading-4 text-indigo-700">{{ category }}</span>
-{%- elif category == 'Price Change' -%}
-<span class="inline-flex items-center whitespace-nowrap rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold leading-4 text-amber-700">{{ category }}</span>
+{% macro category_pill(label, category) -%}
+{%- if category == 'Price / Pass Alert' -%}
+<span class="inline-flex items-center whitespace-nowrap rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold leading-4 text-amber-700">{{ label }}</span>
 {%- elif category == 'Show & Launch' -%}
-<span class="inline-flex items-center whitespace-nowrap rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold leading-4 text-emerald-700">{{ category }}</span>
+<span class="inline-flex items-center whitespace-nowrap rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold leading-4 text-emerald-700">{{ label }}</span>
+{%- elif category == 'Feedback & Roasts' -%}
+<span class="inline-flex items-center whitespace-nowrap rounded-full border border-indigo-100 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold leading-4 text-indigo-700">{{ label }}</span>
 {%- else -%}
-<span class="inline-flex items-center whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold leading-4 text-slate-600">{{ category }}</span>
+<span class="inline-flex items-center whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold leading-4 text-slate-600">{{ label }}</span>
 {%- endif -%}
+{%- endmacro %}
+
+{% macro category_badge(category) -%}
+{{ category_pill(category, category) }}
 {%- endmacro %}
 
 {% macro connection_status_badge(status) -%}

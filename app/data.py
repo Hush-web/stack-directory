@@ -121,6 +121,15 @@ _TOOLS: Final[tuple[APITool, ...]] = (
         founder_contact=True,
         comparisons=["sendgrid", "clerk", "supabase"],
         tags=["email", "transactional", "smtp", "broadcast", "newsletter", "deliverability"],
+        screenshots=[
+            "/static/screenshots/resend-dashboard.svg",
+            "/static/screenshots/resend-logs.svg",
+            "/static/screenshots/resend-templates.svg",
+        ],
+        youtube_url="https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+        pass_offer="7 Days Pro Free",
+        promo_code="STACK7",
+        redemption_note="Apply STACK7 under Billing → Plans in Resend to unlock 7 days of Pro. No credit card required.",
     ),
     APITool(
         slug="supabase",
@@ -192,6 +201,14 @@ _TOOLS: Final[tuple[APITool, ...]] = (
         founder_contact=True,
         comparisons=["neon", "clerk", "resend"],
         tags=["postgres", "database", "backend", "auth", "storage", "realtime", "open source", "baas"],
+        screenshots=[
+            "/static/screenshots/supabase-studio.svg",
+            "/static/screenshots/supabase-auth.svg",
+        ],
+        youtube_url="https://youtu.be/M7lc1UVf-VE",
+        pass_offer="7 Days Pro Free",
+        promo_code="SUPA7",
+        redemption_note="Enter SUPA7 at checkout on Supabase Pro for 7 days free. Cancel anytime before day 7.",
     ),
     APITool(
         slug="clerk",
@@ -333,6 +350,14 @@ _TOOLS: Final[tuple[APITool, ...]] = (
         founder_contact=True,
         comparisons=["pinata", "cloudflare", "supabase"],
         tags=["storage", "uploads", "images", "video", "cdn", "media", "transformation"],
+        screenshots=[
+            "/static/screenshots/uploadcare-widget.svg",
+            "/static/screenshots/uploadcare-media.svg",
+        ],
+        youtube_url="https://www.youtube.com/shorts/aqz-KE-bpKQ",
+        pass_offer="7 Days Pro Free",
+        promo_code="UPLOAD7",
+        redemption_note="Redeem UPLOAD7 from Dashboard → Billing to trial the Pro plan free for 7 days.",
     ),
     APITool(
         slug="twilio",
@@ -816,6 +841,10 @@ _TOOLS: Final[tuple[APITool, ...]] = (
         uptime="99.99%",
         comparisons=["cloudflare", "supabase", "clerk"],
         tags=["hosting", "deploy", "frontend", "nextjs", "edge", "cdn", "serverless"],
+        screenshots=[
+            "/static/screenshots/vercel-deploy.svg",
+            "/static/screenshots/vercel-analytics.svg",
+        ],
     ),
     APITool(
         slug="cloudflare",
@@ -1137,6 +1166,14 @@ def _build_search_tokens(tool: DirectoryTool) -> frozenset[str]:
             parts.append(value)
     parts.extend(getattr(tool, "sdk_languages", ()) or ())
     parts.extend(getattr(tool, "tags", ()) or ())
+    pass_offer = getattr(tool, "pass_offer", "")
+    if getattr(tool, "has_pass", False):
+        # Make "7-day pass" / "promo code" searches surface pass tools.
+        parts.extend(["7-day pass", "7 day pass", "pass", "promo code", "free pass"])
+        if pass_offer:
+            parts.append(pass_offer)
+    if getattr(tool, "has_demo", False):
+        parts.extend(["demo", "video demo", "walkthrough"])
     return frozenset(_tokenize(" ".join(parts)))
 
 
@@ -1202,13 +1239,21 @@ def normalize_category(category: str | None) -> str:
     return "All"
 
 
-def filter_tools(query: str = "", category: str = "All", no_cc_only: bool = False) -> list[DirectoryTool]:
+def filter_tools(
+    query: str = "",
+    category: str = "All",
+    no_cc_only: bool = False,
+    pass_only: bool = False,
+    demo_only: bool = False,
+) -> list[DirectoryTool]:
     """Search, category-filter and optionally hide credit-card-only APIs.
 
-    All three filters compose with AND semantics. Search is case-insensitive;
-    every query token must prefix-match at least one token in the tool's
-    search index. In a SQL-backed implementation this becomes a parameterized
-    ``WHERE`` clause plus a full-text or trigram search.
+    All filters compose with AND semantics. ``pass_only`` keeps tools with a
+    claimable 7-Day Pass and ``demo_only`` keeps tools with an embedded demo
+    video. Search is case-insensitive; every query token must prefix-match at
+    least one token in the tool's search index. In a SQL-backed implementation
+    this becomes a parameterized ``WHERE`` clause plus a full-text or trigram
+    search.
     """
 
     selected_category = normalize_category(category)
@@ -1217,6 +1262,10 @@ def filter_tools(query: str = "", category: str = "All", no_cc_only: bool = Fals
 
     for tool in list_tools():
         if no_cc_only and tool.cc_required:
+            continue
+        if pass_only and not tool.has_pass:
+            continue
+        if demo_only and not tool.has_demo:
             continue
         if selected_category != "All" and tool.category != selected_category:
             continue
@@ -1323,3 +1372,71 @@ def clear_alerts() -> None:
 
     with _alert_lock:
         _alert_signups.clear()
+
+
+# ---------------------------------------------------------------------------
+# Directory upvotes (the feed-row Upvote button)
+# ---------------------------------------------------------------------------
+# Curated tools start with a deterministic baseline so the feed feels alive;
+# visitor toggles are stored as an in-memory delta keyed by slug. Swap these
+# three functions for ``tool_upvotes`` + ``tool_vote_events`` tables later.
+
+_SEED_TOOL_UPVOTES: Final[dict[str, int]] = {
+    "resend": 148,
+    "supabase": 176,
+    "clerk": 121,
+    "uploadcare": 64,
+    "twilio": 58,
+    "stripe": 132,
+    "pinata": 37,
+    "openai": 154,
+    "google-ai-studio": 97,
+    "auth0": 44,
+    "vercel": 143,
+    "cloudflare": 118,
+    "neon": 89,
+    "algolia": 51,
+    "sendgrid": 62,
+}
+_tool_vote_lock = threading.Lock()
+_tool_vote_deltas: dict[str, int] = {}
+
+
+def tool_upvote_count(slug: str) -> int:
+    """Current upvote total for a live tool."""
+
+    key = slug.strip().lower()
+    with _tool_vote_lock:
+        delta = _tool_vote_deltas.get(key, 0)
+    base = _SEED_TOOL_UPVOTES.get(key, 0)
+    return max(0, base + delta)
+
+
+def tool_upvote_counts() -> dict[str, int]:
+    """Upvote totals for every live tool, keyed by slug."""
+
+    return {tool.slug: tool_upvote_count(tool.slug) for tool in list_tools()}
+
+
+def toggle_tool_upvote(slug: str, *, already_voted: bool) -> tuple[int, bool]:
+    """Toggle one visitor's upvote for a tool. Returns ``(count, now_voted)``."""
+
+    key = slug.strip().lower()
+    with _tool_vote_lock:
+        delta = _tool_vote_deltas.get(key, 0)
+        if already_voted:
+            _tool_vote_deltas[key] = delta - 1
+            now_voted = False
+        else:
+            _tool_vote_deltas[key] = delta + 1
+            now_voted = True
+        updated = _tool_vote_deltas[key]
+    base = _SEED_TOOL_UPVOTES.get(key, 0)
+    return max(0, base + updated), now_voted
+
+
+def reset_tool_votes() -> None:
+    """Clear visitor upvote toggles (used by the test-suite)."""
+
+    with _tool_vote_lock:
+        _tool_vote_deltas.clear()

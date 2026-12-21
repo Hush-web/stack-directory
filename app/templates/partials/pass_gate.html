@@ -1,0 +1,76 @@
+{# 7-Day Pass email gate. Rendered inside #pass-gate-wrap on the tool detail
+   page and swapped in place by HTMX after an unlock attempt (error or success). #}
+{% set pass_unlocked = pass_unlocked|default(false) %}
+{% set pass_error = pass_error|default('') %}
+{% set pass_email = pass_email|default('') %}
+{% if pass_unlocked %}
+<div role="status" tabindex="-1" data-pass-unlocked class="rounded-lg border border-emerald-100 bg-emerald-50/70 p-4 focus:outline-none">
+  <div class="flex items-start gap-2.5">
+    <i data-lucide="check-circle-2" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true"></i>
+    <div class="min-w-0">
+      <p class="text-[13px] font-semibold leading-5 text-slate-900">Pass unlocked — here's your code</p>
+      <p class="mt-0.5 text-[12px] leading-5 text-slate-600">Your claim is saved for {{ tool.name }}. Apply the code to claim {{ tool.pass_offer }}.</p>
+    </div>
+  </div>
+  <div class="mt-3 flex items-stretch gap-2">
+    <code class="flex min-w-0 flex-1 select-all items-center justify-center rounded-lg border border-dashed border-indigo-300 bg-white px-3 py-2.5 text-center text-[15px] font-bold tracking-[0.08em] text-indigo-700">{{ tool.promo_code }}</code>
+    <button
+      type="button"
+      data-copy-code
+      data-copy-value="{{ tool.promo_code }}"
+      class="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3.5 text-[12.5px] font-semibold leading-none text-white transition-colors hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/30 focus-visible:ring-offset-2"
+      aria-label="Copy promo code {{ tool.promo_code }}"
+    >
+      <i data-lucide="copy" class="h-3.5 w-3.5" aria-hidden="true"></i>
+      <span data-copy-label>Copy</span>
+    </button>
+  </div>
+  {% if tool.redemption_note %}
+  <p class="mt-3 text-[12px] leading-5 text-slate-600">{{ tool.redemption_note }}</p>
+  {% endif %}
+  <p class="mt-2.5 flex items-center gap-1.5 text-[11px] leading-4 text-slate-500">
+    <i data-lucide="lock" class="h-3 w-3 shrink-0 text-slate-400" aria-hidden="true"></i>
+    Your email stays private — never shown publicly.
+  </p>
+</div>
+{% else %}
+<form
+  id="pass-gate-form"
+  action="/tools/{{ tool.slug }}/unlock-pass"
+  method="post"
+  novalidate
+  hx-post="/tools/{{ tool.slug }}/unlock-pass"
+  hx-target="#pass-gate-wrap"
+  hx-swap="innerHTML"
+  hx-disabled-elt="find button[type='submit']"
+>
+  <label for="pass-email" class="block text-[12px] font-medium leading-5 text-slate-700">Email to unlock</label>
+  <div class="mt-1.5 flex flex-col gap-2 sm:flex-row">
+    <input
+      id="pass-email"
+      name="email"
+      type="email"
+      value="{{ pass_email }}"
+      maxlength="254"
+      placeholder="you@company.com"
+      autocomplete="email"
+      inputmode="email"
+      spellcheck="false"
+      class="h-10 w-full min-w-0 flex-1 rounded-lg border bg-white px-3 text-[13px] text-slate-900 placeholder:text-slate-400 outline-none transition-[border-color,box-shadow] duration-150 focus:ring-4 {{ 'border-red-300 focus:border-red-400 focus:ring-red-500/10' if pass_error else 'border-slate-200 focus:border-indigo-400 focus:ring-indigo-500/10' }}"
+      {% if pass_error %}aria-invalid="true" aria-describedby="pass-email-error"{% else %}aria-describedby="pass-email-help"{% endif %}
+    >
+    <button
+      type="submit"
+      class="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-4 text-[13px] font-semibold leading-none text-white transition-colors hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70"
+    >
+      <i data-lucide="ticket" class="h-4 w-4" aria-hidden="true"></i>
+      Unlock 7-Day Pass
+    </button>
+  </div>
+  {% if pass_error %}
+  <p id="pass-email-error" role="alert" class="mt-1.5 text-[12px] font-medium leading-5 text-red-600">{{ pass_error }}</p>
+  {% else %}
+  <p id="pass-email-help" class="mt-1.5 text-[11.5px] leading-4 text-slate-500">We reveal the private promo code instantly. Email stays private — never shown publicly, no credit card required.</p>
+  {% endif %}
+</form>
+{% endif %}

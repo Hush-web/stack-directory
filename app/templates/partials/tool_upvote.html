@@ -1,0 +1,24 @@
+{# HTMX upvote control for a directory feed row. Swapped outerHTML in place. #}
+{% set is_voted = tool.slug in voted_ids %}
+<form
+  id="tool-upvote-{{ tool.slug }}"
+  method="post"
+  action="/tools/{{ tool.slug }}/upvote"
+  class="shrink-0"
+  hx-post="/tools/{{ tool.slug }}/upvote"
+  hx-target="#tool-upvote-{{ tool.slug }}"
+  hx-swap="outerHTML"
+  hx-disabled-elt="find button"
+>
+  <button
+    type="submit"
+    aria-pressed="{{ 'true' if is_voted else 'false' }}"
+    aria-label="{{ ('Remove upvote from ' if is_voted else 'Upvote ') ~ tool.name }}"
+    title="{{ 'Remove upvote' if is_voted else 'Upvote' }}"
+    class="metric-btn w-full {{ 'is-active' if is_voted else '' }}"
+  >
+    <i data-lucide="arrow-up" class="h-3.5 w-3.5 {{ '' if is_voted else 'text-slate-400' }}" aria-hidden="true"></i>
+    <span class="tabular-nums">{{ upvotes }}</span>
+    <span class="hidden text-[11px] font-medium xl:inline">Upvote</span>
+  </button>
+</form>

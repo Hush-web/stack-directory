@@ -2,9 +2,13 @@
 
 Routes
 ------
-GET  /                  Comparison directory (server-rendered, filterable via query params)
-GET  /partials/table    HTMX partial: table rows + out-of-band footer/status updates
+GET  /                  Two-column discovery feed (filters: q, category, no_cc, pass, demo)
+GET  /partials/table    HTMX partial: feed rows + out-of-band footer/status updates
+GET  /perks             Index of tools with a claimable 7-Day Pass
 GET  /tools/{slug}      Individual SaaS tool detail page
+POST /tools/{slug}/unlock-pass  Email gate that stores a pass claim and reveals the code
+POST /tools/{slug}/upvote       HTMX toggle for a directory row upvote
+POST /tools/{slug}/reality-checks  HTMX/inline Reality Check create
 POST /api/alerts        HTMX form endpoint for pricing-change alerts
 GET  /submit            Builder submission form (goes into the pending review queue)
 POST /submit            Validate + queue a submission; never publishes directly
@@ -28,15 +32,16 @@ from typing import Any
 from urllib.parse import quote
 
 import uvicorn
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
+from starlette.datastructures import UploadFile as StarletteUploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
 
-from . import __version__, connections, data, discussions, reality_checks, submissions
+from . import __version__, connections, data, discussions, perks, reality_checks, submissions, uploads
 from .models import (
     AUTHOR_ROLES,
     CONNECT_REASONS,
@@ -48,6 +53,7 @@ from .models import (
     ConnectRequestCreate,
     DiscussionCreate,
     DiscussionReplyCreate,
+    PerkClaimCreate,
     RealityCheckCreate,
     SubmissionCreate,
     ToolSubmission,
@@ -114,8 +120,21 @@ def _clean_query(raw_query: str) -> str:
     return " ".join((raw_query or "").split())[:MAX_QUERY_LENGTH]
 
 
-def _listing_context(query: str, active_category: str, no_cc: bool) -> dict[str, Any]:
-    tools = data.filter_tools(query=query, category=active_category, no_cc_only=no_cc)
+def _listing_context(
+    query: str,
+    active_category: str,
+    no_cc: bool,
+    *,
+    pass_only: bool = False,
+    demo_only: bool = False,
+) -> dict[str, Any]:
+    tools = data.filter_tools(
+        query=query,
+        category=active_category,
+        no_cc_only=no_cc,
+        pass_only=pass_only,
+        demo_only=demo_only,
+    )
     return {
         "tools": tools,
         "count": len(tools),
@@ -123,6 +142,10 @@ def _listing_context(query: str, active_category: str, no_cc: bool) -> dict[str,
         "categories": data.list_categories(),
         "active_category": active_category,
         "no_cc": no_cc,
+        "pass_only": pass_only,
+        "demo_only": demo_only,
+        "check_counts": reality_checks.check_counts(),
+        "tool_upvote_counts": data.tool_upvote_counts(),
     }
 
 
@@ -148,6 +171,7 @@ def _render(request: Request, template_name: str, context: dict[str, Any], statu
 # works without accounts. The counts themselves live in the repositories.
 REALITY_VOTE_COOKIE = "stack_reality_votes"
 DISCUSSION_VOTE_COOKIE = "stack_discussion_votes"
+TOOL_VOTE_COOKIE = "stack_tool_votes"
 VOTE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365
 MAX_VOTE_IDS = 250
 
@@ -195,7 +219,7 @@ REALITY_CHECK_FIELD_ERRORS: dict[str, str] = {
     "author_name": "Enter a display name (2–40 characters).",
     "author_role": "Choose your role.",
     "tag": "Choose a tag.",
-    "body": "Write a note between 12 and 300 characters.",
+    "body": "Write a note between 12 and 350 characters.",
 }
 
 DISCUSSION_FIELD_ERRORS: dict[str, str] = {
@@ -237,12 +261,30 @@ async def home(
     q: str = "",
     category: str = "All",
     no_cc: bool = False,
+    pass_filter: bool = Query(False, alias="pass"),
+    pass_filter_legacy: bool = Query(False, alias="pass_filter"),
+    demo: bool = False,
 ) -> HTMLResponse:
-    """Render the full directory with the initial filter state applied."""
+    """Render the two-column discovery feed with the initial filter state."""
 
     query = _clean_query(q)
     active_category = data.normalize_category(category)
-    context = _listing_context(query=query, active_category=active_category, no_cc=no_cc)
+    context = _listing_context(
+        query=query,
+        active_category=active_category,
+        no_cc=no_cc,
+        pass_only=pass_filter or pass_filter_legacy,
+        demo_only=demo,
+    )
+    context.update(
+        {
+            "trending_threads": discussions.trending_threads(6),
+            "discussion_voted_ids": _read_vote_cookie(request, DISCUSSION_VOTE_COOKIE),
+            "tool_voted_ids": _read_vote_cookie(request, TOOL_VOTE_COOKIE),
+            "nav_active": "browse",
+            "live_search": True,
+        }
+    )
     return _render(request, "index.html", context)
 
 
@@ -252,19 +294,58 @@ async def table_partial(
     q: str = "",
     category: str = "All",
     no_cc: bool = False,
+    pass_filter: bool = Query(False, alias="pass"),
+    pass_filter_legacy: bool = Query(False, alias="pass_filter"),
+    demo: bool = False,
 ) -> HTMLResponse:
-    """Return only the table rows for HTMX search, pill and toggle requests.
+    """Return only the feed rows for HTMX search, tab, toggle and category requests.
 
-    Search, category and credit-card filters are always applied together.
-    The response also carries out-of-band updates for the footer count and
-    screen-reader announcement so the whole page stays in sync.
+    Search, category, pass, demo and credit-card filters are always applied
+    together. The response also carries out-of-band updates for the footer count
+    and screen-reader announcement so the whole page stays in sync.
     """
 
     query = _clean_query(q)
     active_category = data.normalize_category(category)
-    context = _listing_context(query=query, active_category=active_category, no_cc=no_cc)
+    context = _listing_context(
+        query=query,
+        active_category=active_category,
+        no_cc=no_cc,
+        pass_only=pass_filter or pass_filter_legacy,
+        demo_only=demo,
+    )
+    context["tool_voted_ids"] = _read_vote_cookie(request, TOOL_VOTE_COOKIE)
     context["oob"] = True
     return _render(request, "partials/table_rows.html", context)
+
+
+@app.post("/tools/{slug}/upvote", response_class=HTMLResponse, name="tool_upvote")
+async def tool_upvote(request: Request, slug: str) -> Response:
+    """Toggle one visitor's upvote on a directory row and return the button."""
+
+    tool = data.get_tool(slug)
+    if tool is None:
+        if _is_htmx(request):
+            return Response(status_code=404)
+        return _render(request, "404.html", {}, status_code=404)
+
+    voted = _read_vote_cookie(request, TOOL_VOTE_COOKIE)
+    upvotes, now_voted = data.toggle_tool_upvote(tool.slug, already_voted=tool.slug in voted)
+    if now_voted:
+        voted.add(tool.slug)
+    else:
+        voted.discard(tool.slug)
+
+    if _is_htmx(request):
+        response: Response = _render(
+            request,
+            "partials/tool_upvote.html",
+            {"tool": tool, "upvotes": upvotes, "voted_ids": voted},
+        )
+    else:
+        response = RedirectResponse(url="/#directory", status_code=303)
+    _apply_vote_cookie(request, response, TOOL_VOTE_COOKIE, voted)
+    return response
 
 
 # ---------------------------------------------------------------------------
@@ -288,6 +369,9 @@ def _render_tool_detail(
     *,
     check_errors: dict[str, str] | None = None,
     check_values: dict[str, str] | None = None,
+    pass_unlocked: bool = False,
+    pass_error: str = "",
+    pass_email: str = "",
     status_code: int = 200,
 ) -> HTMLResponse:
     comparisons = data.get_comparison_tools(tool)
@@ -301,8 +385,105 @@ def _render_tool_detail(
         "reality_check_tags": REALITY_CHECK_TAGS,
         "check_errors": check_errors or {},
         "check_values": check_values or {},
+        "pass_unlocked": pass_unlocked,
+        "pass_error": pass_error,
+        "pass_email": pass_email,
+        "perk_claim_count": perks.claim_count(tool.slug) if tool.has_pass else 0,
+        "nav_active": "",
     }
-    return _render(request, "detail.html", context, status_code=status_code)
+    response = _render(request, "detail.html", context, status_code=status_code)
+    if pass_unlocked or pass_error:
+        # The unlocked code must never be cached or stored by an intermediary.
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+# ---------------------------------------------------------------------------
+# 7-Day Pass gate (email unlocks a private promo code)
+# ---------------------------------------------------------------------------
+
+PASS_FIELD_ERRORS: dict[str, str] = {
+    "email": "Enter a valid email to unlock the pass. It stays private and is never shown publicly.",
+}
+
+
+def _pass_gate_context(
+    tool: Any,
+    *,
+    pass_unlocked: bool = False,
+    pass_error: str = "",
+    pass_email: str = "",
+) -> dict[str, Any]:
+    return {
+        "tool": tool,
+        "pass_unlocked": pass_unlocked,
+        "pass_error": pass_error,
+        "pass_email": pass_email,
+    }
+
+
+@app.get("/perks", response_class=HTMLResponse, name="perks")
+async def perks_page(request: Request) -> HTMLResponse:
+    """Dedicated index of every tool currently offering a 7-Day Pass."""
+
+    pass_tools = [tool for tool in data.list_tools() if tool.has_pass]
+    return _render(
+        request,
+        "perks.html",
+        {
+            "pass_tools": pass_tools,
+            "claim_count": perks.claim_count(),
+            "nav_active": "passes",
+        },
+    )
+
+
+@app.post("/tools/{slug}/unlock-pass", response_class=HTMLResponse, name="unlock_pass")
+async def unlock_pass(request: Request, slug: str) -> Response:
+    """Validate the visitor's email, store the claim and reveal the promo code."""
+
+    tool = data.get_tool(slug)
+    if tool is None:
+        if _is_htmx(request):
+            return Response(status_code=404)
+        return _render(request, "404.html", {}, status_code=404)
+    if not tool.has_pass:
+        if _is_htmx(request):
+            return Response(status_code=404)
+        return _render(request, "404.html", {}, status_code=404)
+
+    form = await request.form()
+    raw_email = form.get("email", "")
+    email_text = raw_email.strip()[:254] if isinstance(raw_email, str) else ""
+    try:
+        payload = PerkClaimCreate(tool_slug=tool.slug, email=email_text)
+    except ValidationError as exc:
+        error = _field_errors(exc, PASS_FIELD_ERRORS).get("email", PASS_FIELD_ERRORS["email"])
+        if _is_htmx(request):
+            response: Response = _render(
+                request,
+                "partials/pass_gate.html",
+                _pass_gate_context(tool, pass_error=error, pass_email=email_text),
+                status_code=422,
+            )
+        else:
+            response = _render_tool_detail(
+                request, tool, pass_error=error, pass_email=email_text, status_code=422
+            )
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    perks.create_claim(payload)
+    if _is_htmx(request):
+        response = _render(
+            request,
+            "partials/pass_gate.html",
+            _pass_gate_context(tool, pass_unlocked=True),
+        )
+    else:
+        response = _render_tool_detail(request, tool, pass_unlocked=True)
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 # ---------------------------------------------------------------------------
@@ -588,10 +769,12 @@ async def discussion_upvote(request: Request, thread_id: str) -> Response:
         voted.discard(thread.id)
 
     if _is_htmx(request):
+        form = await request.form()
+        compact = form.get("variant") == "compact"
         response: Response = _render(
             request,
             "partials/discussion_vote.html",
-            {"thread": updated, "voted_ids": voted},
+            {"thread": updated, "voted_ids": voted, "compact": compact},
         )
     else:
         response = RedirectResponse(url=f"/discussions/{thread.id}", status_code=303)
@@ -801,6 +984,10 @@ SUBMIT_FIELD_ORDER: tuple[str, ...] = (
     "paid_starts_at",
     "cc_required",
     "founder_email",
+    "youtube_url",
+    "pass_offer",
+    "promo_code",
+    "redemption_note",
 )
 
 SUBMIT_FIELD_ERRORS: dict[str, str] = {
@@ -812,6 +999,11 @@ SUBMIT_FIELD_ERRORS: dict[str, str] = {
     "paid_starts_at": "Enter the starting paid price in 24 characters or fewer, like $20/mo.",
     "cc_required": "Select whether a credit card is required for the free tier.",
     "founder_email": "Enter a valid founder email, like you@company.com.",
+    "screenshots": "Upload up to 3 PNG, JPG or WebP screenshots (5 MB max each).",
+    "youtube_url": "Enter a valid YouTube URL (youtube.com/watch, youtu.be or youtube.com/shorts).",
+    "pass_offer": "Describe the pass in 60 characters or fewer, like 7 Days Pro Free.",
+    "promo_code": "Enter a promo code in 40 characters or fewer, or leave both pass fields blank.",
+    "redemption_note": "Keep the redemption note to 240 characters or fewer.",
 }
 
 
@@ -846,6 +1038,10 @@ def _submission_values_from_form(form: Any) -> dict[str, str]:
         "paid_starts_at": read("paid_starts_at", 80),
         "cc_required": cc_value if cc_value in {"yes", "no"} else "",
         "founder_email": read("founder_email", 254),
+        "youtube_url": read("youtube_url", 240),
+        "pass_offer": read("pass_offer", 80),
+        "promo_code": read("promo_code", 60),
+        "redemption_note": read("redemption_note", 300),
     }
 
 
@@ -857,6 +1053,20 @@ def _submission_errors(exc: ValidationError) -> dict[str, str]:
         if field in SUBMIT_FIELD_ERRORS and field not in errors:
             errors[field] = SUBMIT_FIELD_ERRORS[field]
     return errors
+
+
+def _submission_form_error(exc: ValidationError) -> str:
+    """Human message for model-level errors that aren't tied to one field."""
+
+    for error in exc.errors():
+        if error.get("loc"):
+            continue
+        message = str(error.get("msg") or "")
+        if message.startswith("Value error, "):
+            message = message[len("Value error, ") :]
+        if message:
+            return message
+    return ""
 
 
 def _is_htmx(request: Request) -> bool:
@@ -905,18 +1115,37 @@ async def submit_tool_create(request: Request) -> HTMLResponse:
 
     form = await request.form()
     values = _submission_values_from_form(form)
+    upload_fields = form.getlist("screenshots")
+    has_uploads = any(
+        isinstance(item, StarletteUploadFile) and (item.filename or "").strip() for item in upload_fields
+    )
+    saved_shots: list[str] = []
+    if has_uploads:
+        saved_shots, upload_error = await uploads.store_screenshots(upload_fields)
+        if upload_error:
+            return _render_submit_panel(
+                request,
+                values=values,
+                errors={"screenshots": upload_error},
+                status_code=422,
+            )
     try:
-        payload = SubmissionCreate(**values)
+        payload = SubmissionCreate(**values, screenshots=saved_shots)
     except ValidationError as exc:
+        for shot in saved_shots:
+            uploads.delete_upload(shot)
         return _render_submit_panel(
             request,
             values=values,
             errors=_submission_errors(exc),
+            form_error=_submission_form_error(exc),
             status_code=422,
         )
     try:
         submission = submissions.submit_tool(payload)
     except submissions.DuplicateSubmissionError as exc:
+        for shot in saved_shots:
+            uploads.delete_upload(shot)
         return _render_submit_panel(request, values=values, form_error=str(exc), status_code=422)
     return _render_submit_panel(request, submission=submission, values=values)
 
@@ -956,6 +1185,8 @@ def _render_admin(request: Request, *, notice: str = "", slug: str = "") -> HTML
                 item for item in reversed(connections.list_requests()) if item.status != "pending"
             ],
             "connection_counts": connections.count_by_status(),
+            "pass_claims": perks.list_claims(),
+            "pass_claim_count": perks.claim_count(),
         },
     )
 

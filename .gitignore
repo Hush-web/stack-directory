@@ -24,3 +24,6 @@ Thumbs.db
 # Local artifacts
 *.log
 *.sqlite3
+
+# User-uploaded screenshots (kept out of git; recreated at runtime)
+app/static/uploads/

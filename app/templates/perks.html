@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import tool_icon %}
+
+{% block title %}7-Day Passes — Stack.{% endblock %}
+{% block meta_description %}Claim free 7-day premium passes from verified SaaS founders on Stack. Leave your email to reveal the private promo code and redemption steps. No credit card required.{% endblock %}
+
+{% block header %}
+{% include "partials/site_header.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-6 sm:pt-8 lg:px-8">
+  <nav aria-label="Breadcrumb" class="mb-6">
+    <ol class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12.5px] leading-5 text-slate-500">
+      <li><a href="/#directory" class="rounded-sm transition-colors hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20">SaaS</a></li>
+      <li aria-hidden="true"><i data-lucide="chevron-right" class="h-3.5 w-3.5 text-slate-300"></i></li>
+      <li><span class="font-medium text-slate-700" aria-current="page">7-Day Passes</span></li>
+    </ol>
+  </nav>
+
+  <div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+    <div class="max-w-2xl">
+      <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">Perks</p>
+      <h1 class="mt-2 text-[28px] font-bold leading-tight tracking-[-0.02em] text-slate-900 sm:text-[32px]">7-Day Passes</h1>
+      <p class="mt-2.5 text-pretty text-[14px] leading-6 text-slate-500">A free week of premium features from verified founders. Leave your email on a tool page to reveal the private promo code and redemption steps — no credit card required, and your email is never shown publicly.</p>
+    </div>
+    <div class="flex shrink-0 flex-wrap items-center gap-2">
+      <span class="inline-flex items-center gap-1.5 rounded-lg border border-indigo-100 bg-indigo-50/70 px-3 py-2 text-[12px] font-semibold leading-4 text-indigo-700">
+        <i data-lucide="ticket" class="h-3.5 w-3.5" aria-hidden="true"></i>
+        {{ pass_tools|length }} {{ 'pass' if pass_tools|length == 1 else 'passes' }} live
+      </span>
+      {% if claim_count %}
+      <span class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12px] font-medium leading-4 tabular-nums text-slate-600">
+        {{ claim_count }} claimed
+      </span>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if pass_tools %}
+  <div class="mt-7 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+    {% for tool in pass_tools %}
+    <article class="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white" aria-labelledby="pass-tool-{{ tool.slug }}">
+      <div class="flex items-start gap-3.5 p-5">
+        <a href="{{ url_for('tool_detail', slug=tool.slug) }}" class="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-900 transition-colors hover:border-slate-300" aria-label="{{ tool.name }} details">
+          {{ tool_icon(tool.icon, 'h-5 w-5') }}
+        </a>
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h2 id="pass-tool-{{ tool.slug }}" class="text-[15px] font-semibold leading-6 tracking-[-0.01em] text-slate-900">
+              <a href="{{ url_for('tool_detail', slug=tool.slug) }}" class="rounded-sm hover:underline hover:decoration-slate-300 hover:underline-offset-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20">{{ tool.name }}</a>
+            </h2>
+            <span class="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium leading-4 text-slate-600">{{ tool.category }}</span>
+          </div>
+          <p class="mt-1 truncate text-[12.5px] leading-5 text-slate-500" title="{{ tool.tagline }}">{{ tool.tagline }}</p>
+        </div>
+      </div>
+
+      <div class="mx-5 rounded-lg border border-indigo-100 bg-indigo-50/50 p-4">
+        <div class="flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1 rounded-full border border-amber-200/80 bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold leading-4 text-amber-800">
+            <i data-lucide="ticket" class="h-3 w-3" aria-hidden="true"></i>
+            7-Day Pass Available
+          </span>
+          {% if tool.has_demo %}
+          <span class="inline-flex items-center gap-1 text-[11px] font-medium leading-4 text-slate-500">
+            <i data-lucide="play" class="h-3 w-3 text-slate-400" aria-hidden="true"></i>
+            Video demo
+          </span>
+          {% endif %}
+        </div>
+        <p class="mt-2.5 text-[18px] font-bold leading-6 tracking-[-0.015em] text-slate-900">{{ tool.pass_offer }}</p>
+        <p class="mt-1 text-[12px] leading-5 text-slate-600">Claim from the verified {{ tool.name }} team. Promo code revealed instantly after you leave your email.</p>
+      </div>
+
+      <div class="mt-auto flex items-center gap-2 p-5">
+        <a href="{{ url_for('tool_detail', slug=tool.slug) }}#pass" class="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-4 text-[13px] font-semibold leading-none text-white transition-colors hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
+          <i data-lucide="ticket" class="h-4 w-4" aria-hidden="true"></i>
+          Unlock 7-Day Pass
+        </a>
+        <a href="{{ url_for('tool_detail', slug=tool.slug) }}" class="inline-flex h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-3.5 text-[13px] font-medium leading-none text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20">Details</a>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="mt-7 rounded-xl border border-slate-200 bg-white px-6 py-14 text-center">
+    <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-400">
+      <i data-lucide="ticket" class="h-5 w-5" aria-hidden="true"></i>
+    </div>
+    <h2 class="mt-4 text-sm font-semibold tracking-[-0.01em] text-slate-900">No passes live right now</h2>
+    <p class="mx-auto mt-1 max-w-sm text-[13px] leading-5 text-slate-500">Verified founders add new 7-day passes every week. Check the full directory or submit a tool with a pass to be featured here.</p>
+    <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
+      <a href="/#directory" class="inline-flex h-9 items-center justify-center rounded-lg bg-slate-900 px-3.5 text-[13px] font-semibold leading-none text-white transition-colors hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/30 focus-visible:ring-offset-2">Browse the directory</a>
+      <a href="/submit" class="inline-flex h-9 items-center justify-center rounded-lg border border-slate-300 bg-white px-3.5 text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20">Submit a tool</a>
+    </div>
+  </div>
+  {% endif %}
+
+  <section class="mt-8 flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6" aria-labelledby="pass-cta-heading">
+    <div class="max-w-2xl">
+      <h2 id="pass-cta-heading" class="text-[15px] font-semibold tracking-[-0.01em] text-slate-900">Have a 7-day pass to offer builders?</h2>
+      <p class="mt-1 text-[13px] leading-6 text-slate-500">Submit your tool with a pass offer and promo code. Approved listings get a 7-Day Pass badge in the feed and a dedicated unlock card on their tool page.</p>
+    </div>
+    <a href="/submit" class="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 self-start rounded-lg bg-slate-900 px-4 text-[13px] font-semibold leading-none text-white transition-colors hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/30 focus-visible:ring-offset-2 sm:self-auto">
+      Submit a Tool
+      <i data-lucide="arrow-right" class="h-4 w-4" aria-hidden="true"></i>
+    </a>
+  </section>
+</div>
+{% endblock %}

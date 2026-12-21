@@ -8,74 +8,116 @@
     }
   }
 
+  /* Keep the "All" feed tab highlighted only when no other filter is active. */
+  function syncFeedTabs() {
+    var controls = document.getElementById('directory-controls');
+    if (!controls) return;
+    var anyChecked = Array.prototype.some.call(
+      controls.querySelectorAll('input[type="checkbox"]'),
+      function (box) { return box.checked; }
+    );
+    var categorySelect = controls.querySelector('#category-select');
+    var categoryIsAll = !categorySelect || categorySelect.value === 'All';
+    var allButton = controls.querySelector('[data-filter-reset]');
+    if (allButton) {
+      var isAll = !anyChecked && categoryIsAll;
+      allButton.setAttribute('data-active', isAll ? 'true' : 'false');
+      allButton.setAttribute('aria-pressed', isAll ? 'true' : 'false');
+    }
+  }
+
   function setupDirectoryControls() {
     var controls = document.getElementById('directory-controls');
-    var searchInput = document.getElementById('api-search');
-    if (!controls || !searchInput) return;
+    if (!controls) return;
 
-    var clearSearch = document.getElementById('search-clear');
-    var shortcutHint = document.getElementById('search-shortcut');
+    // The header carries a desktop and a mobile search input; both drive the
+    // same live feed and share a value so either one can be submitted.
+    var searchInputs = Array.prototype.slice.call(document.querySelectorAll('[data-live-search]'));
+    var primarySearch = document.getElementById('api-search') || searchInputs[0] || null;
 
     function syncSearchChrome() {
-      var hasValue = searchInput.value.length > 0;
-      if (clearSearch) {
-        clearSearch.classList.toggle('hidden', !hasValue);
-        clearSearch.classList.toggle('inline-flex', hasValue);
-      }
-      if (shortcutHint) {
-        // `hidden` would lose to the responsive `sm:inline-flex` utility on the
-        // hint, so use visibility instead.
-        shortcutHint.classList.toggle('invisible', hasValue);
-      }
+      searchInputs.forEach(function (input) {
+        var wrap = input.closest('[data-search-wrap]');
+        var clear = wrap ? wrap.querySelector('[data-search-clear]') : null;
+        var hasValue = input.value.length > 0;
+        if (clear) {
+          clear.classList.toggle('hidden', !hasValue);
+          clear.classList.toggle('inline-flex', hasValue);
+        }
+      });
+    }
+
+    function setSearchValue(value) {
+      searchInputs.forEach(function (input) { input.value = value; });
+      syncSearchChrome();
     }
 
     function requestResults() {
-      if (window.htmx && typeof window.htmx.trigger === 'function') {
-        window.htmx.trigger(searchInput, 'search');
+      if (window.htmx && typeof window.htmx.trigger === 'function' && primarySearch) {
+        window.htmx.trigger(primarySearch, 'search');
       }
+    }
+
+    function resetFilters() {
+      controls.querySelectorAll('input[type="checkbox"]').forEach(function (box) {
+        box.checked = false;
+      });
+      var categorySelect = controls.querySelector('#category-select');
+      if (categorySelect) categorySelect.value = 'All';
+      setSearchValue('');
+      syncFeedTabs();
     }
 
     syncSearchChrome();
-    searchInput.addEventListener('input', syncSearchChrome);
-    searchInput.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape' && searchInput.value.length > 0) {
-        event.preventDefault();
-        searchInput.value = '';
+    syncFeedTabs();
+
+    searchInputs.forEach(function (input) {
+      input.addEventListener('input', function () {
+        searchInputs.forEach(function (other) {
+          if (other !== input && other.value !== input.value) other.value = input.value;
+        });
         syncSearchChrome();
-        requestResults();
+      });
+      input.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && input.value.length > 0) {
+          event.preventDefault();
+          setSearchValue('');
+          requestResults();
+        }
+      });
+      var wrap = input.closest('[data-search-wrap]');
+      var clear = wrap ? wrap.querySelector('[data-search-clear]') : null;
+      if (clear) {
+        clear.addEventListener('click', function () {
+          setSearchValue('');
+          input.focus();
+          requestResults();
+        });
       }
     });
-
-    if (clearSearch) {
-      clearSearch.addEventListener('click', function () {
-        searchInput.value = '';
-        syncSearchChrome();
-        searchInput.focus();
-        requestResults();
-      });
-    }
 
     // The form is a no-JS fallback; with HTMX loaded, Enter should not reload.
     controls.addEventListener('submit', function (event) {
       event.preventDefault();
     });
 
+    controls.addEventListener('change', syncFeedTabs);
+
+    // "All" tab resets every feed filter and the search box in one go.
+    controls.addEventListener('click', function (event) {
+      var target = event.target instanceof Element ? event.target : null;
+      if (!target || !target.closest('[data-filter-reset]')) return;
+      resetFilters();
+      if (primarySearch) primarySearch.focus();
+      requestResults();
+    });
+
     // The empty state is swapped in by HTMX, so delegate its reset button.
     document.addEventListener('click', function (event) {
-      var target = event.target;
-      if (!(target instanceof Element)) return;
-      if (!target.closest('[data-clear-filters]')) return;
-
-      searchInput.value = '';
-      syncSearchChrome();
-
-      var allCategory = controls.querySelector('input[name="category"][value="All"]');
-      if (allCategory) allCategory.checked = true;
-
-      var noCcToggle = document.getElementById('no-cc-toggle');
-      if (noCcToggle) noCcToggle.checked = false;
-
-      searchInput.focus();
+      var target = event.target instanceof Element ? event.target : null;
+      if (!target || !target.closest('[data-clear-filters]')) return;
+      resetFilters();
+      if (primarySearch) primarySearch.focus();
       requestResults();
     });
   }
@@ -149,9 +191,36 @@
       setOpen(false);
     });
 
+    // The desktop nav appears at Tailwind's `xl` breakpoint (1280px).
     window.addEventListener('resize', function () {
-      if (window.matchMedia('(min-width: 1024px)').matches && !menu.classList.contains('hidden')) {
+      if (window.matchMedia('(min-width: 1280px)').matches && !menu.classList.contains('hidden')) {
         setOpen(false);
+      }
+    });
+  }
+
+  function setupUtilityBanner() {
+    var banner = document.querySelector('[data-utility-banner]');
+    if (!banner) return;
+
+    var storageKey = 'stack-utility-banner';
+    try {
+      if (window.sessionStorage.getItem(storageKey) === 'dismissed') {
+        banner.hidden = true;
+        return;
+      }
+    } catch (error) {
+      /* sessionStorage can be unavailable in hardened browsers. */
+    }
+
+    document.addEventListener('click', function (event) {
+      var target = event.target instanceof Element ? event.target : null;
+      if (!target || !target.closest('[data-dismiss-banner]')) return;
+      banner.hidden = true;
+      try {
+        window.sessionStorage.setItem(storageKey, 'dismissed');
+      } catch (error) {
+        /* Dismissal still works for this page view. */
       }
     });
   }
@@ -164,7 +233,7 @@
       var target = event.target;
       if (!(target instanceof Element)) return;
 
-      var row = target.closest('tr[data-href]');
+      var row = target.closest('[data-href]');
       if (!row) return;
 
       // Real controls inside the row keep their own behaviour.
@@ -175,6 +244,187 @@
       if (selection && selection.toString().trim() !== '') return;
 
       window.location.assign(row.dataset.href);
+    });
+  }
+
+  function setupLightbox() {
+    var overlay = null;
+    var lastTrigger = null;
+    var groupTriggers = [];
+    var currentIndex = -1;
+
+    function buildOverlay() {
+      overlay = document.createElement('div');
+      overlay.className = 'lightbox';
+      overlay.hidden = true;
+      overlay.setAttribute('role', 'dialog');
+      overlay.setAttribute('aria-modal', 'true');
+      overlay.setAttribute('aria-label', 'Screenshot viewer');
+      overlay.innerHTML =
+        '<div class="lightbox-figure">' +
+          '<div class="lightbox-bar">' +
+            '<span class="lightbox-caption" data-lightbox-caption></span>' +
+            '<span class="lightbox-actions">' +
+              '<button type="button" class="lightbox-btn" data-lightbox-prev aria-label="Previous screenshot">' +
+                '<i data-lucide="chevron-left" class="h-4 w-4" aria-hidden="true"></i>' +
+              '</button>' +
+              '<button type="button" class="lightbox-btn" data-lightbox-next aria-label="Next screenshot">' +
+                '<i data-lucide="chevron-right" class="h-4 w-4" aria-hidden="true"></i>' +
+              '</button>' +
+              '<button type="button" class="lightbox-btn" data-lightbox-close aria-label="Close screenshot viewer">' +
+                '<i data-lucide="x" class="h-4 w-4" aria-hidden="true"></i>' +
+              '</button>' +
+            '</span>' +
+          '</div>' +
+          '<img class="lightbox-img" data-lightbox-image alt="">' +
+        '</div>';
+      document.body.appendChild(overlay);
+      refreshIcons();
+
+      overlay.addEventListener('click', function (event) {
+        var target = event.target instanceof Element ? event.target : null;
+        if (!target) return;
+        if (target === overlay) {
+          close();
+          return;
+        }
+        if (target.closest('[data-lightbox-close]')) {
+          close();
+          return;
+        }
+        if (target.closest('[data-lightbox-prev]')) {
+          step(-1);
+          return;
+        }
+        if (target.closest('[data-lightbox-next]')) {
+          step(1);
+        }
+      });
+    }
+
+    function render() {
+      var trigger = groupTriggers[currentIndex];
+      if (!overlay || !trigger) return;
+      var image = overlay.querySelector('[data-lightbox-image]');
+      var caption = overlay.querySelector('[data-lightbox-caption]');
+      var alt = trigger.getAttribute('data-lightbox-alt') || 'Screenshot';
+      image.src = trigger.getAttribute('data-lightbox-src') || '';
+      image.alt = alt;
+      var hasMany = groupTriggers.length > 1;
+      caption.textContent = (hasMany ? (currentIndex + 1) + ' / ' + groupTriggers.length + ' \u00b7 ' : '') + alt;
+      var prev = overlay.querySelector('[data-lightbox-prev]');
+      var next = overlay.querySelector('[data-lightbox-next]');
+      if (prev) prev.hidden = !hasMany;
+      if (next) next.hidden = !hasMany;
+    }
+
+    function open(trigger) {
+      if (!overlay) buildOverlay();
+      lastTrigger = trigger;
+      var group = trigger.getAttribute('data-lightbox-group') || '';
+      groupTriggers = Array.prototype.slice.call(document.querySelectorAll('[data-lightbox]')).filter(function (item) {
+        if (group) return item.getAttribute('data-lightbox-group') === group;
+        return item === trigger;
+      });
+      if (groupTriggers.indexOf(trigger) === -1) groupTriggers = [trigger];
+      currentIndex = groupTriggers.indexOf(trigger);
+      overlay.hidden = false;
+      document.body.style.overflow = 'hidden';
+      render();
+      var closeButton = overlay.querySelector('[data-lightbox-close]');
+      if (closeButton) closeButton.focus({ preventScroll: true });
+    }
+
+    function close() {
+      if (!overlay || overlay.hidden) return;
+      overlay.hidden = true;
+      document.body.style.overflow = '';
+      if (lastTrigger && document.contains(lastTrigger)) {
+        lastTrigger.focus({ preventScroll: true });
+      }
+    }
+
+    function step(delta) {
+      if (groupTriggers.length < 2) return;
+      currentIndex = (currentIndex + delta + groupTriggers.length) % groupTriggers.length;
+      render();
+    }
+
+    document.addEventListener('click', function (event) {
+      var target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+      var trigger = target.closest('[data-lightbox]');
+      if (!trigger) return;
+      event.preventDefault();
+      open(trigger);
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if (!overlay || overlay.hidden) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        close();
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        step(-1);
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        step(1);
+      }
+    });
+  }
+
+  function setupCopyButtons() {
+    function legacyCopy(value) {
+      try {
+        var field = document.createElement('textarea');
+        field.value = value;
+        field.setAttribute('readonly', '');
+        field.style.position = 'fixed';
+        field.style.top = '0';
+        field.style.left = '-9999px';
+        field.style.opacity = '0';
+        document.body.appendChild(field);
+        field.select();
+        var copied = document.execCommand('copy');
+        document.body.removeChild(field);
+        return copied;
+      } catch (error) {
+        return false;
+      }
+    }
+
+    document.addEventListener('click', function (event) {
+      var target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+      var button = target.closest('[data-copy-code]');
+      if (!button) return;
+      event.preventDefault();
+
+      var value = button.getAttribute('data-copy-value') || '';
+      if (!value) return;
+      var label = button.querySelector('[data-copy-label]');
+      var original = label ? label.textContent : 'Copy';
+      var resetTimer = null;
+
+      function finish(ok) {
+        if (label) label.textContent = ok ? 'Copied' : 'Press Ctrl+C';
+        button.classList.toggle('is-copied', ok);
+        if (resetTimer) window.clearTimeout(resetTimer);
+        resetTimer = window.setTimeout(function () {
+          if (label) label.textContent = original;
+          button.classList.remove('is-copied');
+        }, 1800);
+      }
+
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(value).then(
+          function () { finish(true); },
+          function () { finish(legacyCopy(value)); }
+        );
+      } else {
+        finish(legacyCopy(value));
+      }
     });
   }
 
@@ -223,6 +473,7 @@
 
     document.addEventListener('htmx:afterSwap', function (event) {
       refreshIcons();
+      syncFeedTabs();
 
       var target = event.detail && event.detail.target;
       if (!target) return;
@@ -262,6 +513,19 @@
         return;
       }
 
+      if (target.id === 'pass-gate-wrap') {
+        // Unlocked: announce and focus the revealed code panel. Error: focus
+        // the email field (or the first invalid control).
+        var unlocked = target.querySelector('[data-pass-unlocked]');
+        if (unlocked) {
+          unlocked.focus({ preventScroll: true });
+        } else if (!focusFirstInvalid(target)) {
+          var passEmail = target.querySelector('#pass-email');
+          if (passEmail) passEmail.focus({ preventScroll: true });
+        }
+        return;
+      }
+
       if (target.id !== 'alert-form-wrap') return;
 
       var emailInput = target.querySelector('#alert-email');
@@ -280,7 +544,10 @@
     setupDirectoryControls();
     setupSearchShortcut();
     setupMobileMenu();
+    setupUtilityBanner();
     setupRowNavigation();
+    setupLightbox();
+    setupCopyButtons();
     setupCharCounters();
     setupHtmxHooks();
   }

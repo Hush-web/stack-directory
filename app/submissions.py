@@ -26,7 +26,7 @@ import urllib.request
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 
-from . import data
+from . import data, uploads
 from .models import CommunityTool, SubmissionCreate, SubmissionStatus, ToolSubmission
 
 __all__ = [
@@ -257,10 +257,17 @@ def submission_count() -> int:
 
 
 def reset_submissions() -> None:
-    """Empty the queue and unpublish community listings (used by tests)."""
+    """Empty the queue and unpublish community listings (used by tests).
+
+    Uploaded screenshots that belong to queued submissions are removed from
+    disk too, so rejected or reset submissions never leave orphan files.
+    """
 
     global _counter
     with _lock:
+        for item in _submissions.values():
+            for shot in item.screenshots:
+                uploads.delete_upload(shot)
         _submissions.clear()
         _counter = itertools.count(1)
         data.clear_community_tools()

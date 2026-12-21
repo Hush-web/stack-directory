@@ -20,8 +20,10 @@
     class="p-5 sm:p-6"
     action="/submit"
     method="post"
+    enctype="multipart/form-data"
     novalidate
     hx-post="/submit"
+    hx-encoding="multipart/form-data"
     hx-target="#submit-panel"
     hx-swap="innerHTML"
     hx-disabled-elt="find button[type='submit']"
@@ -197,6 +199,112 @@
         {% elif not field_errors %}
         <p id="submit-founder-email-help" class="mt-1.5 text-[11.5px] leading-4 text-slate-500">Only used to confirm your listing — never shown on the site.</p>
         {% endif %}
+      </div>
+    </div>
+
+    {# Optional rich listing extras: screenshots + embedded YouTube demo #}
+    <div class="mt-6 border-t border-slate-100 pt-5">
+      <h3 class="text-[13px] font-semibold leading-5 tracking-[-0.01em] text-slate-900">Demo &amp; screenshots <span class="font-normal text-slate-400">(optional)</span></h3>
+      <p class="mt-0.5 text-[12px] leading-5 text-slate-500">Show your product in action. Screenshots appear in a click-to-enlarge gallery and YouTube demos play inline on your tool page.</p>
+      <div class="mt-4 grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+        <div>
+          <label for="submit-screenshots" class="{{ label_class }}">Screenshots</label>
+          <input
+            id="submit-screenshots"
+            name="screenshots"
+            type="file"
+            multiple
+            accept="image/png,image/jpeg,image/webp"
+            class="mt-1.5 block w-full cursor-pointer rounded-lg border bg-white text-[12.5px] text-slate-600 file:mr-3 file:cursor-pointer file:border-0 file:border-r file:border-solid file:border-slate-200 file:bg-slate-50 file:px-3.5 file:py-2.5 file:text-[12.5px] file:font-semibold file:text-slate-700 hover:file:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 {{ input_bad if field_errors.screenshots else input_ok }}"
+            {% if field_errors.screenshots %}aria-invalid="true" aria-describedby="submit-screenshots-error"{% else %}aria-describedby="submit-screenshots-help"{% endif %}
+          >
+          {% if field_errors.screenshots %}
+          <p id="submit-screenshots-error" role="alert" class="{{ error_class }}">{{ field_errors.screenshots }}</p>
+          {% else %}
+          <p id="submit-screenshots-help" class="mt-1.5 text-[11.5px] leading-4 text-slate-500">Up to 3 images · PNG, JPG or WebP · 5 MB max each.</p>
+          {% endif %}
+        </div>
+        <div>
+          <label for="submit-youtube-url" class="{{ label_class }}">YouTube Demo URL</label>
+          <input
+            id="submit-youtube-url"
+            name="youtube_url"
+            type="url"
+            value="{{ field_values.youtube_url }}"
+            maxlength="200"
+            placeholder="https://www.youtube.com/watch?v=..."
+            autocomplete="url"
+            inputmode="url"
+            spellcheck="false"
+            class="{{ input_base }} mt-1.5 {{ input_bad if field_errors.youtube_url else input_ok }}"
+            {% if field_errors.youtube_url %}aria-invalid="true" aria-describedby="submit-youtube-url-error"{% elif not field_errors %}aria-describedby="submit-youtube-url-help"{% endif %}
+          >
+          {% if field_errors.youtube_url %}
+          <p id="submit-youtube-url-error" role="alert" class="{{ error_class }}">{{ field_errors.youtube_url }}</p>
+          {% elif not field_errors %}
+          <p id="submit-youtube-url-help" class="mt-1.5 text-[11.5px] leading-4 text-slate-500">youtube.com/watch, youtu.be or youtube.com/shorts links. Plays inline via youtube-nocookie.com.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    {# Optional 7-Day Pass #}
+    <div class="mt-6 border-t border-slate-100 pt-5">
+      <h3 class="text-[13px] font-semibold leading-5 tracking-[-0.01em] text-slate-900">7-Day Pass <span class="font-normal text-slate-400">(optional)</span></h3>
+      <p class="mt-0.5 text-[12px] leading-5 text-slate-500">Offer builders a free 7-day premium pass. The promo code stays hidden publicly until a visitor unlocks it with their email — fill in both the offer and the code, or leave both blank.</p>
+      <div class="mt-4 grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+        <div>
+          <label for="submit-pass-offer" class="{{ label_class }}">Pass Offer</label>
+          <input
+            id="submit-pass-offer"
+            name="pass_offer"
+            type="text"
+            value="{{ field_values.pass_offer }}"
+            maxlength="60"
+            placeholder="7 Days Pro Free"
+            class="{{ input_base }} mt-1.5 {{ input_bad if field_errors.pass_offer else input_ok }}"
+            {% if field_errors.pass_offer %}aria-invalid="true" aria-describedby="submit-pass-offer-error"{% endif %}
+          >
+          {% if field_errors.pass_offer %}
+          <p id="submit-pass-offer-error" role="alert" class="{{ error_class }}">{{ field_errors.pass_offer }}</p>
+          {% endif %}
+        </div>
+        <div>
+          <label for="submit-promo-code" class="{{ label_class }}">Promo Code <span class="font-normal text-slate-400">(hidden until unlocked)</span></label>
+          <input
+            id="submit-promo-code"
+            name="promo_code"
+            type="text"
+            value="{{ field_values.promo_code }}"
+            maxlength="40"
+            placeholder="STACK7"
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
+            class="{{ input_base }} mt-1.5 font-mono tracking-[0.04em] {{ input_bad if field_errors.promo_code else input_ok }}"
+            {% if field_errors.promo_code %}aria-invalid="true" aria-describedby="submit-promo-code-error"{% endif %}
+          >
+          {% if field_errors.promo_code %}
+          <p id="submit-promo-code-error" role="alert" class="{{ error_class }}">{{ field_errors.promo_code }}</p>
+          {% endif %}
+        </div>
+        <div class="sm:col-span-2">
+          <label for="submit-redemption-note" class="{{ label_class }}">Redemption Instructions</label>
+          <textarea
+            id="submit-redemption-note"
+            name="redemption_note"
+            rows="2"
+            maxlength="240"
+            placeholder="Apply STACK7 under Billing → Plans to unlock 7 days of Pro. No credit card required."
+            class="{{ textarea_base }} mt-1.5 {{ input_bad if field_errors.redemption_note else input_ok }}"
+            {% if field_errors.redemption_note %}aria-invalid="true" aria-describedby="submit-redemption-note-error"{% elif not field_errors %}aria-describedby="submit-redemption-note-help"{% endif %}
+          >{{ field_values.redemption_note }}</textarea>
+          {% if field_errors.redemption_note %}
+          <p id="submit-redemption-note-error" role="alert" class="{{ error_class }}">{{ field_errors.redemption_note }}</p>
+          {% elif not field_errors %}
+          <p id="submit-redemption-note-help" class="mt-1.5 text-[11.5px] leading-4 text-slate-500">Shown only after a visitor unlocks the pass. Keep it to one or two short sentences.</p>
+          {% endif %}
+        </div>
       </div>
     </div>
 

@@ -5,17 +5,21 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
-from app import __version__, data
+from app import __version__, data, discussions, perks
 from app.main import app
 
-ROW_RE = re.compile(r'<tr data-href="(?:https?://[^/"]+)?/tools/([a-z0-9-]+)"')
+ROW_RE = re.compile(r'data-href="(?:https?://[^/"]+)?/tools/([a-z0-9-]+)"')
 
 
 @pytest.fixture(autouse=True)
 def _clean_alert_store():
     data.clear_alerts()
+    data.reset_tool_votes()
+    perks.reset_perks()
     yield
     data.clear_alerts()
+    data.reset_tool_votes()
+    perks.reset_perks()
 
 
 @pytest.fixture
@@ -78,37 +82,39 @@ def test_home_returns_full_directory(client: TestClient):
     body = response.text
     assert "Stack." in body
     assert "Verified Free Tiers" in body
-    assert "The Open SaaS Comparison Directory" in body
-    assert "Compare verified free tier limits, pricing, and requirements across top SaaS tools—from developer APIs to everyday apps. Updated weekly." in body
-    assert "Search SaaS, design, CRM, AI, email, storage..." in body
-    assert "No Credit Card Required" in body
+    assert 'Discover SaaS through demos, <span class="whitespace-nowrap">7-Day Passes</span>, and real builder feedback' in body
+    assert "Explore embedded product demos, unlock 7-day premium passes, read honest Reality Checks, and connect directly with founders — then filter the full free-tier index below." in body
+    assert "Search tools, passes, discussions..." in body
     assert 'hx-get="/partials/table"' in body
     assert 'hx-trigger="keyup changed delay:200ms, search"' in body
 
-    # Every seeded tool appears once in the table.
+    # Dismissible utility banner links to the pass filter and the submit form.
+    assert "Claim 7-Day Pro Passes from verified founders — no credit card required." in body
+    assert "data-dismiss-banner" in body
+    assert 'href="/?pass=true"' in body
+
+    # Filter tabs live above the feed; the SaaS index stays underneath the hero.
+    assert "7-Day Passes" in body
+    assert "Has Demo" in body
+    assert "No CC Required" in body
+    assert 'id="category-select"' in body
+    assert 'id="directory-controls"' in body
+
+    # Every seeded tool appears once in the feed.
     slugs = row_slugs(body)
     assert len(slugs) == len(data.list_tools()) == 15
     assert slugs[0] == "resend"
     assert set(slugs) == {tool.slug for tool in data.list_tools()}
 
-    # Required table column labels.
-    for label in (
-        "Tool Name",
-        "Category",
-        "Free Tier Limit",
-        "Paid Starts At",
-        "Credit Card Required",
-        "Last Verified",
-        "Action",
-    ):
-        assert label in body
-
-    # Featured / promoted rows and action buttons. Promoted status is shown by
-    # the badge beside the name; every row keeps the same View Details action.
-    assert ">Featured</span>" in body
+    # Feed rows carry semantic badges: Featured / Promoted, 7-Day Pass, Video Demo.
+    assert body.count(">Featured</span>") == 3
     assert ">Promoted</span>" in body
-    assert body.count(">View Details") == len(data.list_tools()) == 15
-    assert body.count(">Promoted <") == 0
+    pass_tools = [tool for tool in data.list_tools() if tool.has_pass]
+    assert {tool.slug for tool in pass_tools} == {"resend", "supabase", "uploadcare"}
+    assert body.count("7-Day Pass Available") >= len(pass_tools)
+    assert "Video Demo" in body
+    demo_tools = [tool for tool in data.list_tools() if tool.has_demo]
+    assert {tool.slug for tool in demo_tools} == {"resend", "supabase", "uploadcare"}
 
     # Time-limited trials carry a subtle Trial badge; standing free tiers don't.
     trial_tools = [tool for tool in data.list_tools() if tool.free_tier_kind == "trial"]
@@ -117,10 +123,27 @@ def test_home_returns_full_directory(client: TestClient):
     assert data.get_tool("sendgrid").is_trial is True
     assert data.get_tool("resend").is_trial is False
 
+    # Every row links to its feedback section and has an HTMX upvote control.
+    assert "/tools/resend#feedback" in body
+    assert 'id="tool-upvote-resend"' in body
+    assert 'hx-post="/tools/resend/upvote"' in body
+    assert body.count('class="metric-btn') >= len(data.list_tools())
+
+    # Trending Discussions sidebar sits beside the feed.
+    assert 'id="trending-heading"' in body
+    assert "Trending Discussions" in body
+    assert "View all" in body
+    assert "Start a Discussion" in body
+    assert 'href="/discussions/new"' in body
+    assert 'id="thread-upvote-th-0001"' in body
+    for thread in discussions.trending_threads(6):
+        assert thread.title in body
+
     # Footer summary matches the initial result count.
     assert "Showing <span id=\"result-count\"" in body
     assert "Last global audit 2 days ago" in body
     assert "Built for solo devs &amp; builders." in body
+    assert "TierCheck" not in body
 
 
 def test_home_escapes_search_query(client: TestClient):
@@ -135,7 +158,8 @@ def test_home_accepts_initial_filter_query_params(client: TestClient):
     assert response.status_code == 200
     assert row_slugs(response.text) == ["google-ai-studio"]
     assert 'id="no-cc-toggle"' in response.text
-    assert re.search(r'name="category"\s+value="AI Models"[^>]*checked', response.text)
+    assert re.search(r'<option value="AI Models"\s+selected', response.text)
+    assert re.search(r'name="no_cc"\s+value="true"\s+role="switch"\s+class="sr-only"\s+checked', response.text)
 
 
 # ---------------------------------------------------------------------------
