@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block title %}Discussions — Stack.{% endblock %}
+{% block meta_description %}Ask a stack question, flag a pricing change, launch your SaaS, or find an agency collaborator. Honest, account-free discussions for SaaS builders and founders.{% endblock %}
+
+{% block header %}
+{% include "partials/site_header.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-5xl px-4 pb-16 pt-6 sm:px-6 sm:pt-8 lg:px-8">
+  <nav aria-label="Breadcrumb" class="mb-6">
+    <ol class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12.5px] leading-5 text-slate-500">
+      <li><a href="/#directory" class="rounded-sm transition-colors hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20">SaaS</a></li>
+      <li aria-hidden="true"><i data-lucide="chevron-right" class="h-3.5 w-3.5 text-slate-300"></i></li>
+      <li><span class="font-medium text-slate-700" aria-current="page">Discussions</span></li>
+    </ol>
+  </nav>
+
+  <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div class="max-w-2xl">
+      <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">Community</p>
+      <h1 class="mt-2 text-[28px] font-bold leading-tight tracking-[-0.02em] text-slate-900 sm:text-[32px]">Discussions</h1>
+      <p class="mt-2.5 text-pretty text-[14px] leading-6 text-slate-500">Real pricing questions, launch feedback and collab offers from people building with free tiers. No account needed to read, post or reply.</p>
+    </div>
+    <a href="/discussions/new" class="inline-flex h-10 shrink-0 items-center justify-center gap-2 self-start rounded-lg bg-slate-900 px-4 text-[13px] font-semibold leading-none text-white transition-colors hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/30 focus-visible:ring-offset-2 sm:self-auto">
+      <i data-lucide="plus" class="h-4 w-4" aria-hidden="true"></i>
+      New Post
+    </a>
+  </div>
+
+  <section class="mt-7" aria-labelledby="thread-list-heading">
+    <h2 id="thread-list-heading" class="sr-only">Discussion threads</h2>
+
+    <nav aria-label="Filter discussions by category" class="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar sm:flex-wrap sm:overflow-visible sm:pb-0">
+      {% for key, label in filters %}
+      <a
+        href="/discussions{{ '' if key == 'all' else '?category=' ~ key }}"
+        class="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full border px-3.5 text-[13px] font-medium leading-none transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 {{ 'border-slate-900 bg-slate-900 text-white' if active_filter == key else 'border-transparent text-slate-600 hover:bg-white hover:text-slate-900' }}"
+        {% if active_filter == key %}aria-current="page"{% endif %}
+      >{{ label }}</a>
+      {% endfor %}
+    </nav>
+
+    <div class="mt-4 flex items-center justify-between gap-3">
+      <p class="text-[12.5px] leading-5 text-slate-500">
+        Showing <span class="font-medium tabular-nums text-slate-700">{{ threads|length }}</span> {{ 'thread' if threads|length == 1 else 'threads' }}{% if active_filter != 'all' %} in <span class="font-medium text-slate-700">{{ active_label }}</span>{% endif %}
+      </p>
+      <p class="hidden text-[12px] leading-5 text-slate-400 sm:block">Sorted by newest</p>
+    </div>
+
+    {% if threads %}
+    <div id="thread-list" class="mt-3 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
+      {% for thread in threads %}
+      {% include "partials/discussion_card.html" %}
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="mt-3 rounded-xl border border-slate-200 bg-white px-6 py-12 text-center">
+      <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-400">
+        <i data-lucide="message-square" class="h-5 w-5" aria-hidden="true"></i>
+      </div>
+      <h3 class="mt-4 text-sm font-semibold tracking-[-0.01em] text-slate-900">No threads in this category yet</h3>
+      <p class="mx-auto mt-1 max-w-sm text-[13px] leading-5 text-slate-500">Start the first conversation, or switch back to see every discussion.</p>
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
+        <a href="/discussions/new" class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3.5 text-[13px] font-semibold leading-none text-white transition-colors hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/30 focus-visible:ring-offset-2">
+          <i data-lucide="plus" class="h-4 w-4" aria-hidden="true"></i>
+          New Post
+        </a>
+        <a href="/discussions" class="inline-flex h-9 items-center justify-center rounded-lg border border-slate-300 bg-white px-3.5 text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20">View all discussions</a>
+      </div>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

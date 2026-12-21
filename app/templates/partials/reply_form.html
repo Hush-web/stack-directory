@@ -1,0 +1,149 @@
+{# Flat reply form on a discussion thread. Rendered inside the detail page and
+   swapped back in (with inline errors and values intact) on a 422. #}
+{% set field_errors = errors|default({}) %}
+{% set field_values = values|default({}) %}
+{% set input_base = "h-9 w-full rounded-lg border bg-white px-3 text-[13px] text-slate-900 placeholder:text-slate-400 outline-none transition-[border-color,box-shadow] duration-150 focus:ring-4" %}
+{% set input_ok = "border-slate-200 focus:border-slate-400 focus:ring-slate-900/[0.06]" %}
+{% set input_bad = "border-red-300 focus:border-red-400 focus:ring-red-500/10" %}
+{% set label_class = "block text-[12px] font-medium leading-5 text-slate-700" %}
+{% set error_class = "mt-1.5 text-[12px] font-medium leading-5 text-red-600" %}
+
+<form
+  id="reply-form"
+  action="/discussions/{{ thread.id }}/replies"
+  method="post"
+  novalidate
+  hx-post="/discussions/{{ thread.id }}/replies"
+  hx-target="#reply-form-wrap"
+  hx-swap="innerHTML"
+  hx-disabled-elt="find button[type='submit']"
+  aria-labelledby="reply-form-heading"
+>
+  <div class="flex items-start gap-3">
+    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600">
+      <i data-lucide="message-square" class="h-4 w-4" aria-hidden="true"></i>
+    </span>
+    <div class="min-w-0">
+      <h3 id="reply-form-heading" class="text-[14px] font-semibold leading-5 tracking-[-0.01em] text-slate-900">Add a reply</h3>
+      <p class="mt-0.5 text-[12px] leading-5 text-slate-500">Flat, on-topic replies. No account needed — your email stays private.</p>
+    </div>
+  </div>
+
+  <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div>
+      <label for="reply-name" class="{{ label_class }}">Display Name</label>
+      <input
+        id="reply-name"
+        name="author_name"
+        type="text"
+        value="{{ field_values.author_name|default('') }}"
+        maxlength="40"
+        placeholder="Your name"
+        autocomplete="name"
+        class="{{ input_base }} mt-1.5 {{ input_bad if field_errors.author_name else input_ok }}"
+        {% if field_errors.author_name %}aria-invalid="true" aria-describedby="reply-name-error"{% endif %}
+      >
+      {% if field_errors.author_name %}
+      <p id="reply-name-error" role="alert" class="{{ error_class }}">{{ field_errors.author_name }}</p>
+      {% endif %}
+    </div>
+
+    <div>
+      <label for="reply-role" class="{{ label_class }}">Role</label>
+      <div class="relative mt-1.5">
+        <select
+          id="reply-role"
+          name="author_role"
+          class="{{ input_base }} {{ input_bad if field_errors.author_role else input_ok }} cursor-pointer appearance-none pr-9 {{ 'text-slate-400' if not field_values.author_role else '' }}"
+          {% if field_errors.author_role %}aria-invalid="true" aria-describedby="reply-role-error"{% endif %}
+        >
+          <option value="" disabled {% if not field_values.author_role %}selected{% endif %}>Select role</option>
+          {% for role in author_roles %}
+          <option value="{{ role }}" {% if field_values.author_role == role %}selected{% endif %}>{{ role }}</option>
+          {% endfor %}
+        </select>
+        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400" aria-hidden="true">
+          <i data-lucide="chevron-down" class="h-4 w-4"></i>
+        </span>
+      </div>
+      {% if field_errors.author_role %}
+      <p id="reply-role-error" role="alert" class="{{ error_class }}">{{ field_errors.author_role }}</p>
+      {% endif %}
+    </div>
+
+    <div>
+      <label for="reply-email" class="{{ label_class }}">Email <span class="font-normal text-slate-400">(private)</span></label>
+      <input
+        id="reply-email"
+        name="author_email"
+        type="email"
+        value="{{ field_values.author_email|default('') }}"
+        maxlength="254"
+        placeholder="you@company.com"
+        autocomplete="email"
+        inputmode="email"
+        spellcheck="false"
+        class="{{ input_base }} mt-1.5 {{ input_bad if field_errors.author_email else input_ok }}"
+        {% if field_errors.author_email %}aria-invalid="true" aria-describedby="reply-email-error"{% elif not field_errors %}aria-describedby="reply-email-help"{% endif %}
+      >
+      {% if field_errors.author_email %}
+      <p id="reply-email-error" role="alert" class="{{ error_class }}">{{ field_errors.author_email }}</p>
+      {% else %}
+      <p id="reply-email-help" class="mt-1.5 text-[11px] leading-4 text-slate-500">Never shown publicly. Used only if someone needs to reach you.</p>
+      {% endif %}
+    </div>
+
+    <div>
+      <label for="reply-url" class="{{ label_class }}">X / LinkedIn / Website <span class="font-normal text-slate-400">(optional)</span></label>
+      <input
+        id="reply-url"
+        name="author_url"
+        type="text"
+        value="{{ field_values.author_url|default('') }}"
+        maxlength="208"
+        placeholder="yourdomain.com"
+        autocomplete="url"
+        inputmode="url"
+        spellcheck="false"
+        class="{{ input_base }} mt-1.5 {{ input_bad if field_errors.author_url else input_ok }}"
+        {% if field_errors.author_url %}aria-invalid="true" aria-describedby="reply-url-error"{% endif %}
+      >
+      {% if field_errors.author_url %}
+      <p id="reply-url-error" role="alert" class="{{ error_class }}">{{ field_errors.author_url }}</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="mt-3">
+    <div class="flex items-center justify-between gap-3">
+      <label for="reply-body" class="{{ label_class }}">Reply</label>
+      <span class="text-[11px] leading-4 tabular-nums text-slate-400" data-char-count-for="reply-body">{{ (field_values.body|default(''))|length }}/1000</span>
+    </div>
+    <textarea
+      id="reply-body"
+      name="body"
+      rows="4"
+      maxlength="1000"
+      placeholder="Share your experience or answer the question."
+      class="mt-1.5 min-h-[100px] w-full resize-y rounded-lg border bg-white px-3 py-2.5 text-[13px] leading-5 text-slate-900 placeholder:text-slate-400 outline-none transition-[border-color,box-shadow] duration-150 focus:ring-4 {{ input_bad if field_errors.body else input_ok }}"
+      {% if field_errors.body %}aria-invalid="true" aria-describedby="reply-body-error"{% endif %}
+    >{{ field_values.body|default('') }}</textarea>
+    {% if field_errors.body %}
+    <p id="reply-body-error" role="alert" class="{{ error_class }}">{{ field_errors.body }}</p>
+    {% endif %}
+  </div>
+
+  <div class="mt-4 flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <p class="flex items-center justify-center gap-1.5 text-[11.5px] leading-4 text-slate-500 sm:justify-start">
+      <i data-lucide="shield-check" class="h-3.5 w-3.5 text-slate-400" aria-hidden="true"></i>
+      Public name and reply only · No account needed
+    </p>
+    <button
+      type="submit"
+      class="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3.5 text-[13px] font-semibold leading-none text-white transition-colors hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/30 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70"
+    >
+      <i data-lucide="send" class="h-3.5 w-3.5" aria-hidden="true"></i>
+      Post reply
+    </button>
+  </div>
+</form>

@@ -1,0 +1,9 @@
+{% if replies %}
+{% for reply in replies %}
+{% include "partials/discussion_reply.html" %}
+{% endfor %}
+{% else %}
+<div class="px-5 py-8 text-center sm:px-6">
+  <p class="text-[13px] leading-5 text-slate-500">No replies yet. Start the conversation below.</p>
+</div>
+{% endif %}

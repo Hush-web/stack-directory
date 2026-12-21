@@ -40,6 +40,7 @@
     </form>
 
     <div class="ml-auto flex shrink-0 items-center gap-2 sm:gap-2.5 md:ml-0">
+      <a href="/discussions" class="hidden h-9 items-center justify-center rounded-lg px-2.5 text-[13px] font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 md:inline-flex">Discussions</a>
       <a href="/submit" class="hidden h-9 items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3.5 text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 sm:inline-flex">Submit a Tool</a>
       <a href="mailto:hello@stack.directory?subject=Get%20Featured%20listing%20(%2429)" class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg bg-slate-900 px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-slate-800">Get Featured ($29)</a>
     </div>
@@ -64,6 +65,11 @@
         class="h-9 w-full rounded-lg border border-slate-200 bg-slate-50/70 pl-9 pr-3 text-[13px] text-slate-900 placeholder:text-slate-400 outline-none transition-[border-color,background-color,box-shadow] duration-150 focus:border-slate-400 focus:bg-white focus:ring-4 focus:ring-slate-900/[0.05]"
       >
     </form>
+    <nav class="mx-auto mt-2.5 flex max-w-xl items-center gap-1" aria-label="Quick navigation">
+      <a href="/#directory" class="rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900">Browse</a>
+      <a href="/discussions" class="rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900">Discussions</a>
+      <a href="/submit" class="rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900">Submit a Tool</a>
+    </nav>
   </div>
 </header>
 {% endblock %}
@@ -285,6 +291,25 @@
         </div>
         {% endif %}
       </section>
+
+      {# 4. Reality Checks & Notes #}
+      <section id="reality-checks" class="scroll-mt-24 overflow-hidden rounded-xl border border-slate-200 bg-white" aria-labelledby="reality-checks-heading">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4 sm:px-6">
+          <div>
+            <h2 id="reality-checks-heading" class="text-[15px] font-semibold tracking-[-0.01em] text-slate-900">Reality Checks &amp; Notes</h2>
+            <p class="mt-1 text-[12.5px] leading-5 text-slate-500">Short, practical notes from builders who used {{ tool.name }}.</p>
+          </div>
+          <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-[11.5px] font-semibold leading-4 tabular-nums text-slate-600"><span id="reality-check-count">{{ checks|length }} {{ 'note' if checks|length == 1 else 'notes' }}</span></span>
+        </div>
+        <div id="reality-check-list" class="divide-y divide-slate-100">
+          {% include "partials/reality_check_list.html" %}
+        </div>
+        <div id="reality-check-form-wrap" class="scroll-mt-28 border-t border-slate-200 bg-slate-50/60 p-5 sm:p-6">
+          {% set errors = check_errors|default({}) %}
+          {% set values = check_values|default({}) %}
+          {% include "partials/reality_check_form.html" %}
+        </div>
+      </section>
     </div>
 
     <aside class="flex min-w-0 flex-col gap-6" aria-label="Tool summary, alerts and comparisons">
@@ -324,6 +349,31 @@
           </div>
         </dl>
       </section>
+
+      {# Connect with Founder #}
+      {% if tool.founder_contact %}
+      <section class="overflow-hidden rounded-xl border border-slate-200 bg-white" aria-labelledby="connect-founder-heading">
+        <div class="p-5 sm:p-6">
+          <div class="flex items-start gap-3">
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600">
+              <i data-lucide="users" class="h-4 w-4" aria-hidden="true"></i>
+            </span>
+            <div class="min-w-0">
+              <h2 id="connect-founder-heading" class="text-[15px] font-semibold tracking-[-0.01em] text-slate-900">Connect with Founder</h2>
+              <p class="mt-1.5 text-[12.5px] leading-5 text-slate-600">Have a question, feedback or partnership idea for the {{ tool.name }} team? Send a short intro and we'll pass it along.</p>
+            </div>
+          </div>
+          <a href="/connect?target_kind=tool&amp;target_id={{ tool.slug|urlencode }}" class="mt-4 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20">
+            <i data-lucide="mail" class="h-3.5 w-3.5 text-slate-400" aria-hidden="true"></i>
+            Connect with Founder
+          </a>
+          <p class="mt-2.5 flex items-center justify-center gap-1.5 text-center text-[11px] leading-4 text-slate-500">
+            <i data-lucide="lock" class="h-3 w-3" aria-hidden="true"></i>
+            Your contact details are shared only with the founder.
+          </p>
+        </div>
+      </section>
+      {% endif %}
 
       {# Pricing change alerts #}
       <section class="rounded-xl border border-indigo-100 bg-indigo-50/60 p-5 sm:p-6" aria-labelledby="alert-heading">

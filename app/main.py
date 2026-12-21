@@ -36,8 +36,23 @@ from pydantic import ValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
 
-from . import __version__, data, submissions
-from .models import AlertSignup, SubmissionCreate, ToolSubmission
+from . import __version__, connections, data, discussions, reality_checks, submissions
+from .models import (
+    AUTHOR_ROLES,
+    CONNECT_REASONS,
+    DISCUSSION_CATEGORIES,
+    DISCUSSION_FILTERS,
+    REALITY_CHECK_TAGS,
+    SENDER_ROLES,
+    AlertSignup,
+    ConnectRequestCreate,
+    DiscussionCreate,
+    DiscussionReplyCreate,
+    RealityCheckCreate,
+    SubmissionCreate,
+    ToolSubmission,
+    normalize_discussion_filter,
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR / "templates"
@@ -84,6 +99,8 @@ app = FastAPI(
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+# Community templates resolve a linked tool slug to its live listing.
+templates.env.globals["get_tool"] = data.get_tool
 
 
 # ---------------------------------------------------------------------------
@@ -113,9 +130,100 @@ def _render(request: Request, template_name: str, context: dict[str, Any], statu
     response = templates.TemplateResponse(request, template_name, context, status_code=status_code)
     # Filtered HTML is personalised by query state and admin pages hold private
     # submission details; keep caches and intermediaries honest.
-    is_private = template_name.startswith("partials/") or template_name in {"admin.html", "admin_login.html"}
+    is_private = template_name.startswith("partials/") or template_name in {
+        "admin.html",
+        "admin_login.html",
+        "connect.html",
+        "connect_success.html",
+    }
     response.headers.setdefault("Cache-Control", "no-store" if is_private else "no-cache")
     return response
+
+
+# ---------------------------------------------------------------------------
+# Community helpers (Reality Checks, Discussions, Connect)
+# ---------------------------------------------------------------------------
+
+# Votes are kept per visitor in an HttpOnly cookie so a helpful/upvote toggle
+# works without accounts. The counts themselves live in the repositories.
+REALITY_VOTE_COOKIE = "stack_reality_votes"
+DISCUSSION_VOTE_COOKIE = "stack_discussion_votes"
+VOTE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365
+MAX_VOTE_IDS = 250
+
+
+def _read_vote_cookie(request: Request, name: str) -> set[str]:
+    raw = request.cookies.get(name, "")
+    return {part.strip() for part in raw.split(",") if part.strip()}
+
+
+def _apply_vote_cookie(request: Request, response: Response, name: str, voted: set[str]) -> None:
+    response.set_cookie(
+        name,
+        ",".join(sorted(voted)[-MAX_VOTE_IDS:]),
+        max_age=VOTE_COOKIE_MAX_AGE,
+        path="/",
+        httponly=True,
+        samesite="lax",
+        secure=request.url.scheme == "https",
+    )
+
+
+def _form_text(form: Any, key: str, limit: int) -> str:
+    raw = form.get(key, "")
+    return raw.strip()[:limit] if isinstance(raw, str) else ""
+
+
+def _form_multiline(form: Any, key: str, limit: int) -> str:
+    raw = form.get(key, "")
+    if not isinstance(raw, str):
+        return ""
+    return raw.replace("\r\n", "\n").replace("\r", "\n").strip()[:limit]
+
+
+def _field_errors(exc: ValidationError, messages: dict[str, str]) -> dict[str, str]:
+    errors: dict[str, str] = {}
+    for error in exc.errors():
+        location = error.get("loc") or ()
+        field = str(location[0]) if location else ""
+        if field in messages and field not in errors:
+            errors[field] = messages[field]
+    return errors
+
+
+REALITY_CHECK_FIELD_ERRORS: dict[str, str] = {
+    "author_name": "Enter a display name (2–40 characters).",
+    "author_role": "Choose your role.",
+    "tag": "Choose a tag.",
+    "body": "Write a note between 12 and 300 characters.",
+}
+
+DISCUSSION_FIELD_ERRORS: dict[str, str] = {
+    "title": "Give your post a title (8–120 characters).",
+    "category": "Choose a category.",
+    "author_name": "Enter a display name (2–40 characters).",
+    "author_role": "Choose your role.",
+    "author_url": "Enter a valid URL, like https://yourdomain.com.",
+    "author_email": "Enter a valid email. It stays private and is never shown publicly.",
+    "tool_slug": "Choose a tool from the list.",
+    "body": "Write a bit more detail (20–2,000 characters).",
+}
+
+REPLY_FIELD_ERRORS: dict[str, str] = {
+    "author_name": "Enter a display name (2–40 characters).",
+    "author_role": "Choose your role.",
+    "author_url": "Enter a valid URL, like https://yourdomain.com.",
+    "author_email": "Enter a valid email. It stays private and is never shown publicly.",
+    "body": "Write a reply (2–1,000 characters).",
+}
+
+CONNECT_FIELD_ERRORS: dict[str, str] = {
+    "sender_name": "Enter your name (2–40 characters).",
+    "sender_role": "Choose your role.",
+    "reason": "Choose a reason for reaching out.",
+    "message": "Write a short intro (10–400 characters).",
+    "contact": "Enter a valid email or contact link.",
+}
 
 
 # ---------------------------------------------------------------------------
@@ -171,14 +279,453 @@ async def tool_detail(request: Request, slug: str) -> HTMLResponse:
     tool = data.get_tool(slug)
     if tool is None:
         return _render(request, "404.html", {}, status_code=404)
+    return _render_tool_detail(request, tool)
 
+
+def _render_tool_detail(
+    request: Request,
+    tool: Any,
+    *,
+    check_errors: dict[str, str] | None = None,
+    check_values: dict[str, str] | None = None,
+    status_code: int = 200,
+) -> HTMLResponse:
     comparisons = data.get_comparison_tools(tool)
     context = {
         "tool": tool,
         "comparisons": comparisons,
         "compare_with": comparisons[0] if comparisons else None,
+        "checks": reality_checks.list_checks(tool.slug),
+        "voted_ids": _read_vote_cookie(request, REALITY_VOTE_COOKIE),
+        "author_roles": AUTHOR_ROLES,
+        "reality_check_tags": REALITY_CHECK_TAGS,
+        "check_errors": check_errors or {},
+        "check_values": check_values or {},
     }
-    return _render(request, "detail.html", context)
+    return _render(request, "detail.html", context, status_code=status_code)
+
+
+# ---------------------------------------------------------------------------
+# Reality Checks (tool-level community notes)
+# ---------------------------------------------------------------------------
+
+
+def _reality_check_values(form: Any) -> dict[str, str]:
+    return {
+        "author_name": _form_text(form, "author_name", 80),
+        "author_role": _form_text(form, "author_role", 20),
+        "tag": _form_text(form, "tag", 40),
+        "body": _form_text(form, "body", 400),
+    }
+
+
+@app.post("/tools/{slug}/reality-checks", response_class=HTMLResponse, name="reality_check_create")
+async def reality_check_create(request: Request, slug: str) -> Response:
+    """Validate and attach a short community note to a live tool."""
+
+    tool = data.get_tool(slug)
+    if tool is None:
+        return _render(request, "404.html", {}, status_code=404)
+
+    form = await request.form()
+    values = _reality_check_values(form)
+    try:
+        payload = RealityCheckCreate(**values)
+    except ValidationError as exc:
+        errors = _field_errors(exc, REALITY_CHECK_FIELD_ERRORS)
+        if _is_htmx(request):
+            return _render(
+                request,
+                "partials/reality_check_form.html",
+                {
+                    "tool": tool,
+                    "errors": errors,
+                    "values": values,
+                    "author_roles": AUTHOR_ROLES,
+                    "reality_check_tags": REALITY_CHECK_TAGS,
+                },
+                status_code=422,
+            )
+        return _render_tool_detail(request, tool, check_errors=errors, check_values=values, status_code=422)
+
+    reality_checks.add_check(tool.slug, payload)
+    if _is_htmx(request):
+        return _render(
+            request,
+            "partials/reality_check_added.html",
+            {
+                "tool": tool,
+                "checks": reality_checks.list_checks(tool.slug),
+                "voted_ids": _read_vote_cookie(request, REALITY_VOTE_COOKIE),
+                "author_roles": AUTHOR_ROLES,
+                "reality_check_tags": REALITY_CHECK_TAGS,
+            },
+        )
+    return RedirectResponse(url=f"/tools/{tool.slug}#reality-checks", status_code=303)
+
+
+@app.post("/reality-checks/{check_id}/helpful", response_class=HTMLResponse, name="reality_check_helpful")
+async def reality_check_helpful(request: Request, check_id: str) -> Response:
+    """Toggle one visitor's Helpful vote and return the updated note card."""
+
+    check = reality_checks.get_check(check_id)
+    if check is None:
+        if _is_htmx(request):
+            return Response(status_code=404)
+        return _render(request, "404.html", {}, status_code=404)
+
+    voted = _read_vote_cookie(request, REALITY_VOTE_COOKIE)
+    updated, now_voted = reality_checks.toggle_helpful(check.id, already_voted=check.id in voted)
+    if now_voted:
+        voted.add(check.id)
+    else:
+        voted.discard(check.id)
+
+    if _is_htmx(request):
+        response: Response = _render(
+            request,
+            "partials/reality_check_item.html",
+            {"check": updated, "voted_ids": voted, "tool": data.get_tool(updated.tool_slug)},
+        )
+    else:
+        response = RedirectResponse(url=f"/tools/{updated.tool_slug}#reality-checks", status_code=303)
+    _apply_vote_cookie(request, response, REALITY_VOTE_COOKIE, voted)
+    return response
+
+
+# ---------------------------------------------------------------------------
+# Community Discussions
+# ---------------------------------------------------------------------------
+
+
+def _discussion_values(form: Any) -> dict[str, str]:
+    return {
+        "title": _form_text(form, "title", 160),
+        "category": _form_text(form, "category", 40),
+        "author_name": _form_text(form, "author_name", 80),
+        "author_role": _form_text(form, "author_role", 20),
+        "author_url": _form_text(form, "author_url", 240),
+        "author_email": _form_text(form, "author_email", 254),
+        "tool_slug": _form_text(form, "tool_slug", 64),
+        "body": _form_multiline(form, "body", 2200),
+    }
+
+
+def _reply_values(form: Any) -> dict[str, str]:
+    return {
+        "author_name": _form_text(form, "author_name", 80),
+        "author_role": _form_text(form, "author_role", 20),
+        "author_url": _form_text(form, "author_url", 240),
+        "author_email": _form_text(form, "author_email", 254),
+        "body": _form_multiline(form, "body", 1100),
+    }
+
+
+def _render_discussion_form(
+    request: Request,
+    *,
+    values: dict[str, str] | None = None,
+    errors: dict[str, str] | None = None,
+    status_code: int = 200,
+) -> HTMLResponse:
+    return _render(
+        request,
+        "discussions_new.html",
+        {
+            "values": values or {},
+            "errors": errors or {},
+            "categories": DISCUSSION_CATEGORIES,
+            "author_roles": AUTHOR_ROLES,
+            "tools": data.list_tools(),
+            "nav_active": "discussions",
+        },
+        status_code=status_code,
+    )
+
+
+def _render_discussion_detail(
+    request: Request,
+    thread: Any,
+    *,
+    reply_errors: dict[str, str] | None = None,
+    reply_values: dict[str, str] | None = None,
+    notice: str = "",
+    status_code: int = 200,
+) -> HTMLResponse:
+    linked_tool = data.get_tool(thread.tool_slug) if thread.tool_slug else None
+    return _render(
+        request,
+        "discussion_detail.html",
+        {
+            "thread": thread,
+            "replies": discussions.list_replies(thread.id),
+            "voted_ids": _read_vote_cookie(request, DISCUSSION_VOTE_COOKIE),
+            "linked_tool": linked_tool,
+            "author_roles": AUTHOR_ROLES,
+            "reply_errors": reply_errors or {},
+            "reply_values": reply_values or {},
+            "notice": notice,
+            "nav_active": "discussions",
+        },
+        status_code=status_code,
+    )
+
+
+@app.get("/discussions", response_class=HTMLResponse, name="discussions")
+async def discussions_index(request: Request, category: str = "all") -> HTMLResponse:
+    """Flat, Hacker News-style thread list with category filter pills."""
+
+    active_filter = normalize_discussion_filter(category)
+    labels = dict(DISCUSSION_FILTERS)
+    context = {
+        "threads": discussions.list_threads(active_filter),
+        "filters": DISCUSSION_FILTERS,
+        "active_filter": active_filter,
+        "active_label": labels.get(active_filter, "All"),
+        "voted_ids": _read_vote_cookie(request, DISCUSSION_VOTE_COOKIE),
+        "nav_active": "discussions",
+    }
+    return _render(request, "discussions.html", context)
+
+
+@app.get("/discussions/new", response_class=HTMLResponse, name="discussion_new")
+async def discussion_new(request: Request) -> HTMLResponse:
+    """Render the New Post form (no account needed)."""
+
+    return _render_discussion_form(request)
+
+
+@app.post("/discussions/new", response_class=HTMLResponse, name="discussion_create")
+async def discussion_create(request: Request) -> Response:
+    """Publish a validated thread, then land on its detail page."""
+
+    form = await request.form()
+    values = _discussion_values(form)
+    try:
+        payload = DiscussionCreate(**values)
+    except ValidationError as exc:
+        return _render_discussion_form(
+            request,
+            values=values,
+            errors=_field_errors(exc, DISCUSSION_FIELD_ERRORS),
+            status_code=422,
+        )
+    if payload.tool_slug and data.get_tool(payload.tool_slug) is None:
+        return _render_discussion_form(
+            request,
+            values=values,
+            errors={"tool_slug": DISCUSSION_FIELD_ERRORS["tool_slug"]},
+            status_code=422,
+        )
+    thread = discussions.create_thread(payload)
+    return RedirectResponse(url=f"/discussions/{thread.id}?notice=posted", status_code=303)
+
+
+@app.get("/discussions/{thread_id}", response_class=HTMLResponse, name="discussion_detail")
+async def discussion_detail(request: Request, thread_id: str, notice: str = "") -> HTMLResponse:
+    """Show a full thread with flat replies, upvote and reply form."""
+
+    thread = discussions.get_thread(thread_id)
+    if thread is None:
+        return _render(request, "404.html", {}, status_code=404)
+    return _render_discussion_detail(request, thread, notice=notice)
+
+
+@app.post("/discussions/{thread_id}/replies", response_class=HTMLResponse, name="discussion_reply_create")
+async def discussion_reply_create(request: Request, thread_id: str) -> Response:
+    """Validate a flat reply; HTMX gets the fresh form plus out-of-band list."""
+
+    thread = discussions.get_thread(thread_id)
+    if thread is None:
+        return _render(request, "404.html", {}, status_code=404)
+
+    form = await request.form()
+    values = _reply_values(form)
+    try:
+        payload = DiscussionReplyCreate(**values)
+    except ValidationError as exc:
+        errors = _field_errors(exc, REPLY_FIELD_ERRORS)
+        if _is_htmx(request):
+            return _render(
+                request,
+                "partials/reply_form.html",
+                {"thread": thread, "errors": errors, "values": values, "author_roles": AUTHOR_ROLES},
+                status_code=422,
+            )
+        return _render_discussion_detail(request, thread, reply_errors=errors, reply_values=values, status_code=422)
+
+    discussions.add_reply(thread.id, payload)
+    if _is_htmx(request):
+        return _render(
+            request,
+            "partials/reply_added.html",
+            {
+                "thread": discussions.get_thread(thread.id) or thread,
+                "replies": discussions.list_replies(thread.id),
+                "author_roles": AUTHOR_ROLES,
+                "errors": {},
+                "values": {},
+            },
+        )
+    return RedirectResponse(url=f"/discussions/{thread.id}#replies", status_code=303)
+
+
+@app.post("/discussions/{thread_id}/upvote", response_class=HTMLResponse, name="discussion_upvote")
+async def discussion_upvote(request: Request, thread_id: str) -> Response:
+    """Toggle one visitor's upvote and return the updated vote control."""
+
+    thread = discussions.get_thread(thread_id)
+    if thread is None:
+        if _is_htmx(request):
+            return Response(status_code=404)
+        return _render(request, "404.html", {}, status_code=404)
+
+    voted = _read_vote_cookie(request, DISCUSSION_VOTE_COOKIE)
+    updated, now_voted = discussions.toggle_upvote(thread.id, already_voted=thread.id in voted)
+    if now_voted:
+        voted.add(thread.id)
+    else:
+        voted.discard(thread.id)
+
+    if _is_htmx(request):
+        response: Response = _render(
+            request,
+            "partials/discussion_vote.html",
+            {"thread": updated, "voted_ids": voted},
+        )
+    else:
+        response = RedirectResponse(url=f"/discussions/{thread.id}", status_code=303)
+    _apply_vote_cookie(request, response, DISCUSSION_VOTE_COOKIE, voted)
+    return response
+
+
+# ---------------------------------------------------------------------------
+# Connect (moderated intros to founders and posters)
+# ---------------------------------------------------------------------------
+
+
+def _resolve_connect_target(target_kind: str, target_id: str) -> dict[str, Any] | None:
+    """Resolve a Connect target server-side; never trust a posted label."""
+
+    kind = (target_kind or "").strip().lower()
+    ident = (target_id or "").strip().lower()
+
+    if kind == "tool":
+        tool = data.get_tool(ident)
+        if tool is None or not tool.founder_contact:
+            return None
+        return {
+            "target_kind": "tool",
+            "target_id": tool.slug,
+            "target_label": tool.name,
+            "target_kind_label": "Tool founder",
+            "recipient_name": f"the {tool.name} team",
+            "recipient_short": f"the {tool.name} team",
+            "target_href": f"/tools/{tool.slug}",
+            "target_blurb": (
+                f"Have a question, feedback or partnership idea for {tool.name}? "
+                "Send a short intro and we'll pass it along to the founder."
+            ),
+            "back_href": f"/tools/{tool.slug}",
+            "back_label": tool.name,
+            "nav_active": "",
+            "tool": tool,
+            "thread": None,
+        }
+
+    if kind == "discussion":
+        thread = discussions.get_thread(ident)
+        if thread is None:
+            return None
+        label = thread.title if len(thread.title) <= 140 else thread.title[:137].rstrip() + "..."
+        return {
+            "target_kind": "discussion",
+            "target_id": thread.id,
+            "target_label": label,
+            "target_kind_label": "Discussion poster",
+            "recipient_name": thread.author_name,
+            "recipient_short": thread.author_name,
+            "target_href": f"/discussions/{thread.id}",
+            "target_blurb": (
+                f'Reach {thread.author_name} about "{label}". '
+                "Send a short intro and we'll pass it along by email."
+            ),
+            "back_href": f"/discussions/{thread.id}",
+            "back_label": "Thread",
+            "nav_active": "discussions",
+            "tool": data.get_tool(thread.tool_slug) if thread.tool_slug else None,
+            "thread": thread,
+        }
+
+    return None
+
+
+def _connect_context(
+    target: dict[str, Any],
+    *,
+    errors: dict[str, str] | None = None,
+    values: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    return {
+        "target": target,
+        "errors": errors or {},
+        "values": values or {},
+        "sender_roles": SENDER_ROLES,
+        "connect_reasons": CONNECT_REASONS,
+        "nav_active": target["nav_active"],
+    }
+
+
+def _connect_values(form: Any) -> dict[str, str]:
+    return {
+        "sender_name": _form_text(form, "sender_name", 80),
+        "sender_role": _form_text(form, "sender_role", 20),
+        "reason": _form_text(form, "reason", 40),
+        "message": _form_text(form, "message", 500),
+        "contact": _form_text(form, "contact", 254),
+    }
+
+
+@app.get("/connect", response_class=HTMLResponse, name="connect")
+async def connect_page(request: Request, target_kind: str = "", target_id: str = "") -> HTMLResponse:
+    """Render the Connect intro form for a tool founder or a discussion poster."""
+
+    target = _resolve_connect_target(target_kind, target_id)
+    if target is None:
+        return _render(request, "404.html", {}, status_code=404)
+    return _render(request, "connect.html", _connect_context(target))
+
+
+@app.post("/connect", response_class=HTMLResponse, name="connect_submit")
+async def connect_submit(request: Request) -> Response:
+    """Validate a Connect request, store it as pending and show confirmation."""
+
+    form = await request.form()
+    target = _resolve_connect_target(_form_text(form, "target_kind", 20), _form_text(form, "target_id", 80))
+    if target is None:
+        return _render(request, "404.html", {}, status_code=404)
+
+    values = _connect_values(form)
+    try:
+        payload = ConnectRequestCreate(**values)
+    except ValidationError as exc:
+        return _render(
+            request,
+            "connect.html",
+            _connect_context(target, errors=_field_errors(exc, CONNECT_FIELD_ERRORS), values=values),
+            status_code=422,
+        )
+
+    connection = connections.create_request(
+        payload,
+        target_kind=target["target_kind"],
+        target_id=target["target_id"],
+        target_label=target["target_label"],
+    )
+    context = {"target": target, "connection": connection, "nav_active": target["nav_active"]}
+    if _is_htmx(request):
+        return _render(request, "partials/connect_success.html", context)
+    return _render(request, "connect_success.html", context)
 
 
 # ---------------------------------------------------------------------------
@@ -404,6 +951,11 @@ def _render_admin(request: Request, *, notice: str = "", slug: str = "") -> HTML
             "counts": counts,
             "notice": notice,
             "notice_tool": notice_tool,
+            "connection_pending": connections.list_requests("pending"),
+            "connection_reviewed": [
+                item for item in reversed(connections.list_requests()) if item.status != "pending"
+            ],
+            "connection_counts": connections.count_by_status(),
         },
     )
 
@@ -479,6 +1031,36 @@ async def admin_reject(request: Request, submission_id: str) -> Response:
     except submissions.InvalidTransition:
         return RedirectResponse(url="/admin?notice=nochange", status_code=303)
     return RedirectResponse(url="/admin?notice=rejected", status_code=303)
+
+
+@app.post("/admin/connections/{request_id}/forward", name="admin_connection_forward")
+async def admin_connection_forward(request: Request, request_id: str) -> Response:
+    """Mark a Connect request as forwarded to the founder/poster."""
+
+    if not _is_admin(request):
+        return RedirectResponse(url="/admin", status_code=303)
+    try:
+        connections.mark_forwarded(request_id)
+    except connections.ConnectionNotFound:
+        return _render(request, "404.html", {}, status_code=404)
+    except connections.InvalidConnectionTransition:
+        return RedirectResponse(url="/admin?notice=conn_nochange#connections", status_code=303)
+    return RedirectResponse(url="/admin?notice=forwarded#connections", status_code=303)
+
+
+@app.post("/admin/connections/{request_id}/dismiss", name="admin_connection_dismiss")
+async def admin_connection_dismiss(request: Request, request_id: str) -> Response:
+    """Dismiss a Connect request as spam or a poor fit."""
+
+    if not _is_admin(request):
+        return RedirectResponse(url="/admin", status_code=303)
+    try:
+        connections.mark_dismissed(request_id)
+    except connections.ConnectionNotFound:
+        return _render(request, "404.html", {}, status_code=404)
+    except connections.InvalidConnectionTransition:
+        return RedirectResponse(url="/admin?notice=conn_nochange#connections", status_code=303)
+    return RedirectResponse(url="/admin?notice=dismissed#connections", status_code=303)
 
 
 # ---------------------------------------------------------------------------

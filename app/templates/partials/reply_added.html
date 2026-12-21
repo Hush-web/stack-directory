@@ -1,0 +1,7 @@
+{# HTMX response after a reply is posted: the fresh form swaps into
+   #reply-form-wrap, and the reply list + count update out-of-band. #}
+{% include "partials/reply_form.html" %}
+<div id="reply-list" hx-swap-oob="innerHTML">
+  {% include "partials/reply_list.html" %}
+</div>
+<span id="reply-count" hx-swap-oob="innerHTML">{{ replies|length }} {{ 'reply' if replies|length == 1 else 'replies' }}</span>

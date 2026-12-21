@@ -1,0 +1,46 @@
+{# Shared community badges and pills. Kept in one place so Reality Checks,
+   Discussions and Connect all use the same semantic colors as the directory:
+   slate = neutral, indigo = info/founder, emerald = positive/tip,
+   amber = caution/agency, red = warning/hidden fee. #}
+
+{% macro role_badge(role) -%}
+{%- if role == 'Founder' -%}
+<span class="inline-flex items-center whitespace-nowrap rounded-full border border-indigo-100 bg-indigo-50 px-2 py-0.5 text-[10.5px] font-semibold leading-4 text-indigo-700">{{ role }}</span>
+{%- else -%}
+<span class="inline-flex items-center whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-semibold leading-4 text-slate-600">{{ role }}</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro check_tag_badge(tag) -%}
+{%- if tag == 'Hidden Fee' -%}
+<span class="inline-flex items-center whitespace-nowrap rounded-full border border-red-100 bg-red-50 px-2 py-0.5 text-[10.5px] font-semibold leading-4 text-red-600">{{ tag }}</span>
+{%- elif tag == 'Free Tier Update' -%}
+<span class="inline-flex items-center whitespace-nowrap rounded-full border border-indigo-100 bg-indigo-50 px-2 py-0.5 text-[10.5px] font-semibold leading-4 text-indigo-700">{{ tag }}</span>
+{%- elif tag == 'Tip' -%}
+<span class="inline-flex items-center whitespace-nowrap rounded-full border border-emerald-100 bg-emerald-50 px-2 py-0.5 text-[10.5px] font-semibold leading-4 text-emerald-700">{{ tag }}</span>
+{%- else -%}
+<span class="inline-flex items-center whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10.5px] font-semibold leading-4 text-slate-600">{{ tag }}</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro category_badge(category) -%}
+{%- if category == 'Stack Question' -%}
+<span class="inline-flex items-center whitespace-nowrap rounded-full border border-indigo-100 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold leading-4 text-indigo-700">{{ category }}</span>
+{%- elif category == 'Price Change' -%}
+<span class="inline-flex items-center whitespace-nowrap rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold leading-4 text-amber-700">{{ category }}</span>
+{%- elif category == 'Show & Launch' -%}
+<span class="inline-flex items-center whitespace-nowrap rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold leading-4 text-emerald-700">{{ category }}</span>
+{%- else -%}
+<span class="inline-flex items-center whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold leading-4 text-slate-600">{{ category }}</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro connection_status_badge(status) -%}
+{%- if status == 'pending' -%}
+<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11.5px] font-medium leading-4 text-amber-700">Pending</span>
+{%- elif status == 'forwarded' -%}
+<span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-[11.5px] font-medium leading-4 text-emerald-700"><i data-lucide="check" class="h-3 w-3" aria-hidden="true"></i> Forwarded</span>
+{%- else -%}
+<span class="inline-flex items-center whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11.5px] font-medium leading-4 text-slate-600">Dismissed</span>
+{%- endif -%}
+{%- endmacro %}

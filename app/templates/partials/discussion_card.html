@@ -1,0 +1,41 @@
+{% from "partials/community_badges.html" import role_badge, category_badge %}
+{# One flat, Hacker News-style thread row for /discussions. #}
+<article class="flex items-start gap-3 p-4 sm:gap-4 sm:p-5">
+  {% include "partials/discussion_vote.html" %}
+
+  <div class="min-w-0 flex-1">
+    <h3 class="text-pretty text-[14.5px] font-semibold leading-6 tracking-[-0.01em] text-slate-900">
+      <a href="{{ url_for('discussion_detail', thread_id=thread.id) }}" class="rounded-sm transition-colors hover:text-slate-600 hover:underline hover:decoration-slate-300 hover:underline-offset-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20">{{ thread.title }}</a>
+    </h3>
+
+    {% if thread.tool_slug %}
+    {% set linked_tool = get_tool(thread.tool_slug) %}
+    {% if linked_tool %}
+    <div class="mt-2">
+      <a href="{{ url_for('tool_detail', slug=linked_tool.slug) }}" class="inline-flex max-w-full items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11.5px] font-medium leading-4 text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20" title="View {{ linked_tool.name }} free tier and pricing">
+        <i data-lucide="layers" class="h-3 w-3 shrink-0 text-slate-400" aria-hidden="true"></i>
+        <span class="truncate">{{ linked_tool.name }}</span>
+      </a>
+    </div>
+    {% endif %}
+    {% endif %}
+
+    <div class="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[12px] leading-5 text-slate-500">
+      {{ category_badge(thread.category) }}
+      <span class="font-medium text-slate-700">{{ thread.author_name }}</span>
+      {{ role_badge(thread.author_role) }}
+      <span class="inline-flex items-center gap-x-2 whitespace-nowrap">
+        <a href="{{ url_for('discussion_detail', thread_id=thread.id) }}#replies" class="inline-flex items-center gap-1 tabular-nums transition-colors hover:text-slate-900">
+          <i data-lucide="message-square" class="h-3.5 w-3.5 text-slate-400" aria-hidden="true"></i>
+          {{ thread.reply_count }} {{ 'reply' if thread.reply_count == 1 else 'replies' }}
+        </a>
+        <span aria-hidden="true" class="text-slate-300">·</span>
+        <time datetime="{{ thread.created_iso }}" class="tabular-nums">{{ thread.created_label }}</time>
+      </span>
+      <a href="/connect?target_kind=discussion&amp;target_id={{ thread.id|urlencode }}" class="ml-auto inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[11.5px] font-semibold leading-none text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20">
+        <i data-lucide="users" class="h-3.5 w-3.5 text-slate-400" aria-hidden="true"></i>
+        Connect
+      </a>
+    </div>
+  </div>
+</article>

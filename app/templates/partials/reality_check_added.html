@@ -1,0 +1,7 @@
+{# HTMX response after a Reality Check is posted: the fresh form swaps into
+   #reality-check-form-wrap, and the list + count update out-of-band. #}
+{% include "partials/reality_check_form.html" %}
+<div id="reality-check-list" hx-swap-oob="innerHTML">
+  {% include "partials/reality_check_list.html" %}
+</div>
+<span id="reality-check-count" hx-swap-oob="innerHTML">{{ checks|length }} {{ 'note' if checks|length == 1 else 'notes' }}</span>

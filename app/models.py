@@ -11,7 +11,17 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    HttpUrl,
+    TypeAdapter,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 # The taxonomy spans developer infrastructure and everyday consumer/business
 # SaaS, so builders can list anything from an email API to a design or CRM app.
@@ -103,6 +113,9 @@ class APITool(BaseModel):
     # Directory presentation
     is_featured: bool = False
     is_promoted: bool = False
+    # Curated tools with a founder contact attached show the "Connect with
+    # Founder" card on their detail page (community listings always do).
+    founder_contact: bool = False
     comparisons: list[str] = Field(default_factory=list, max_length=4)
     tags: list[str] = Field(default_factory=list, max_length=24)
 
@@ -355,6 +368,12 @@ class CommunityTool(BaseModel):
         return False
 
     @property
+    def founder_contact(self) -> bool:
+        # Every approved submission carries a private founder email, so the
+        # detail page can offer the moderated Connect flow.
+        return True
+
+    @property
     def icon(self) -> str:
         # ``icons.html`` falls back to a neutral plus mark for unknown keys.
         return "community"
@@ -449,3 +468,452 @@ class CommunityTool(BaseModel):
     @property
     def tags(self) -> list[str]:
         return ["community", "submitted"]
+
+
+# ---------------------------------------------------------------------------
+# Community: Reality Checks, Discussions and Connect requests
+# ---------------------------------------------------------------------------
+
+# Roles are stored exactly as they are displayed so templates and the future
+# SQL schema never need a translation table.
+AuthorRole = Literal["Founder", "Builder", "Agency"]
+RealityCheckTag = Literal["Hidden Fee", "Free Tier Update", "Review", "Tip"]
+DiscussionCategory = Literal["Stack Question", "Price Change", "Show & Launch", "Agency / Collab"]
+SenderRole = Literal["User / Builder", "Founder", "Agency"]
+ConnectReason = Literal["Feedback / Question", "Founder Collab", "Agency / Service Pitch", "Partnership"]
+ConnectionStatus = Literal["pending", "forwarded", "dismissed"]
+ConnectTargetKind = Literal["tool", "discussion"]
+
+AUTHOR_ROLES: tuple[str, ...] = ("Builder", "Founder", "Agency")
+REALITY_CHECK_TAGS: tuple[str, ...] = ("Hidden Fee", "Free Tier Update", "Review", "Tip")
+DISCUSSION_CATEGORIES: tuple[str, ...] = ("Stack Question", "Price Change", "Show & Launch", "Agency / Collab")
+SENDER_ROLES: tuple[str, ...] = ("User / Builder", "Founder", "Agency")
+CONNECT_REASONS: tuple[str, ...] = ("Feedback / Question", "Founder Collab", "Agency / Service Pitch", "Partnership")
+
+# Filter-pill keys for /discussions. Keys keep the URLs short and readable;
+# ``all`` is the default. Unknown keys fall back to ``all``.
+DISCUSSION_FILTERS: tuple[tuple[str, str], ...] = (
+    ("all", "All"),
+    ("stack-question", "Stack Question"),
+    ("price-change", "Price Change"),
+    ("show-launch", "Show & Launch"),
+    ("agency-collab", "Agency / Collab"),
+)
+DISCUSSION_CATEGORY_KEYS: dict[str, str] = {
+    "Stack Question": "stack-question",
+    "Price Change": "price-change",
+    "Show & Launch": "show-launch",
+    "Agency / Collab": "agency-collab",
+}
+
+MAX_NOTE_LENGTH = 300
+MIN_NOTE_LENGTH = 12
+MAX_DISCUSSION_TITLE = 120
+MIN_DISCUSSION_TITLE = 8
+MAX_DISCUSSION_BODY = 2000
+MIN_DISCUSSION_BODY = 20
+MAX_REPLY_BODY = 1000
+MIN_REPLY_BODY = 2
+MAX_INTRO_LENGTH = 400
+MIN_INTRO_LENGTH = 10
+
+NOTE_ID_PATTERN = r"^rc-[0-9]{4,}$"
+THREAD_ID_PATTERN = r"^th-[0-9]{4,}$"
+REPLY_ID_PATTERN = r"^rep-[0-9]{4,}$"
+CONNECTION_ID_PATTERN = r"^req-[0-9]{4,}$"
+
+_EMAIL_ADAPTER: TypeAdapter[EmailStr] = TypeAdapter(EmailStr)
+_URL_ADAPTER: TypeAdapter[HttpUrl] = TypeAdapter(HttpUrl)
+
+
+def discussion_category_key(category: str) -> str:
+    """Return the URL key for a discussion category label."""
+
+    return DISCUSSION_CATEGORY_KEYS.get(category, "all")
+
+
+def normalize_discussion_filter(value: str | None) -> str:
+    """Map user input (key or label) to a known discussion filter key."""
+
+    if not value:
+        return "all"
+    wanted = value.strip().casefold()
+    for key, label in DISCUSSION_FILTERS:
+        if wanted in {key, label.casefold()}:
+            return key
+    return "all"
+
+
+def time_ago_label(value: datetime, *, now: datetime | None = None) -> str:
+    """Compact relative timestamp used on community notes, threads and replies."""
+
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    reference = now or datetime.now(timezone.utc)
+    seconds = max(0, int((reference - value).total_seconds()))
+    if seconds < 60:
+        return "just now"
+    minutes = seconds // 60
+    if minutes < 60:
+        return f"{minutes}m ago"
+    hours = minutes // 60
+    if hours < 24:
+        return f"{hours}h ago"
+    days = hours // 24
+    if days < 30:
+        return f"{days}d ago"
+    return f"{value:%b} {value.day}, {value.year}"
+
+
+def _collapse_whitespace(value: object) -> object:
+    if isinstance(value, str):
+        return " ".join(value.split())
+    return value
+
+
+def _clean_multiline(value: object) -> object:
+    """Trim each line and collapse runs of blank lines while keeping paragraphs."""
+
+    if not isinstance(value, str):
+        return value
+    text = value.replace("\r\n", "\n").replace("\r", "\n").strip()
+    lines: list[str] = []
+    for raw_line in text.split("\n"):
+        line = " ".join(raw_line.split())
+        if not line and (not lines or not lines[-1]):
+            continue
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def _clean_optional_url(value: object) -> object:
+    """Empty string becomes ``None``; bare hosts get an ``https://`` scheme."""
+
+    if isinstance(value, str):
+        candidate = value.strip()
+        if not candidate:
+            return None
+        if len(candidate) > 208:
+            raise ValueError("URL is too long.")
+        if "://" not in candidate:
+            candidate = "https://" + candidate.lstrip("/")
+        return candidate
+    return value
+
+
+def _check_url_length(value: HttpUrl) -> HttpUrl:
+    if len(str(value)) > 208:
+        raise ValueError("URL is too long.")
+    return value
+
+
+def _has_public_host(value: HttpUrl) -> bool:
+    """True for an http(s) URL with a dotted, plausible public hostname."""
+
+    if value.scheme not in {"http", "https"}:
+        return False
+    host = (value.host or "").strip(".").casefold()
+    labels = host.split(".")
+    if len(labels) < 2 or any(not label for label in labels):
+        return False
+    tld = labels[-1]
+    return len(tld) >= 2 and tld.isalpha()
+
+
+def _iso_stamp(value: datetime) -> str:
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _human_stamp(value: datetime | None) -> str:
+    if value is None:
+        return ""
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    value = value.astimezone(timezone.utc)
+    return f"{value:%b} {value.day}, {value.year} · {value:%H:%M} UTC"
+
+
+# -- 1. Tool-level Reality Checks ---------------------------------------------
+
+
+class RealityCheckCreate(BaseModel):
+    """The compact inline "Add a Reality Check" form on a tool detail page."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    author_name: str = Field(min_length=2, max_length=40)
+    author_role: AuthorRole
+    tag: RealityCheckTag
+    body: str = Field(min_length=MIN_NOTE_LENGTH, max_length=MAX_NOTE_LENGTH)
+
+    @field_validator("author_name", "body", mode="before")
+    @classmethod
+    def _collapse(cls, value: object) -> object:
+        return _collapse_whitespace(value)
+
+
+class RealityCheck(RealityCheckCreate):
+    """A community note linked to one tool, stored with its Helpful count."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid", str_strip_whitespace=True)
+
+    id: str = Field(pattern=NOTE_ID_PATTERN)
+    tool_slug: str = Field(pattern=SLUG_PATTERN, max_length=64)
+    created_at: datetime
+    helpful_count: int = Field(default=0, ge=0)
+
+    @property
+    def created_label(self) -> str:
+        return time_ago_label(self.created_at)
+
+    @property
+    def created_iso(self) -> str:
+        return _iso_stamp(self.created_at)
+
+
+# -- 2. Community Discussions -------------------------------------------------
+
+
+class DiscussionCreate(BaseModel):
+    """Fields for starting a discussion thread. ``author_email`` is private."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    title: str = Field(min_length=MIN_DISCUSSION_TITLE, max_length=MAX_DISCUSSION_TITLE)
+    category: DiscussionCategory
+    author_name: str = Field(min_length=2, max_length=40)
+    author_role: AuthorRole
+    author_url: HttpUrl | None = None
+    author_email: EmailStr
+    tool_slug: str | None = Field(default=None, pattern=SLUG_PATTERN, max_length=64)
+    body: str = Field(min_length=MIN_DISCUSSION_BODY, max_length=MAX_DISCUSSION_BODY)
+
+    @field_validator("title", "author_name", mode="before")
+    @classmethod
+    def _collapse_single_line(cls, value: object) -> object:
+        return _collapse_whitespace(value)
+
+    @field_validator("body", mode="before")
+    @classmethod
+    def _clean_body(cls, value: object) -> object:
+        return _clean_multiline(value)
+
+    @field_validator("author_url", mode="before")
+    @classmethod
+    def _default_scheme(cls, value: object) -> object:
+        return _clean_optional_url(value)
+
+    @field_validator("author_url")
+    @classmethod
+    def _reasonable_url(cls, value: HttpUrl | None) -> HttpUrl | None:
+        if value is None:
+            return None
+        if not _has_public_host(value):
+            raise ValueError("Enter a valid URL, like https://yourdomain.com.")
+        return _check_url_length(value)
+
+    @field_validator("tool_slug", mode="before")
+    @classmethod
+    def _empty_tool_slug(cls, value: object) -> object:
+        if isinstance(value, str):
+            candidate = value.strip().lower()
+            return candidate or None
+        return value
+
+    @property
+    def author_link_label(self) -> str:
+        if self.author_url is None:
+            return ""
+        host = str(self.author_url.host or "").removeprefix("www.")
+        return host or str(self.author_url)
+
+
+class DiscussionThread(DiscussionCreate):
+    """A published thread. ``author_email`` stays on this private record."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid", str_strip_whitespace=True)
+
+    id: str = Field(pattern=THREAD_ID_PATTERN)
+    created_at: datetime
+    upvotes: int = Field(default=0, ge=0)
+    reply_count: int = Field(default=0, ge=0)
+
+    @property
+    def created_label(self) -> str:
+        return time_ago_label(self.created_at)
+
+    @property
+    def created_iso(self) -> str:
+        return _iso_stamp(self.created_at)
+
+    @property
+    def category_key(self) -> str:
+        return discussion_category_key(self.category)
+
+
+class DiscussionReplyCreate(BaseModel):
+    """Fields for a flat reply on a thread. ``author_email`` is private."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    author_name: str = Field(min_length=2, max_length=40)
+    author_role: AuthorRole
+    author_url: HttpUrl | None = None
+    author_email: EmailStr
+    body: str = Field(min_length=MIN_REPLY_BODY, max_length=MAX_REPLY_BODY)
+
+    @field_validator("author_name", mode="before")
+    @classmethod
+    def _collapse_name(cls, value: object) -> object:
+        return _collapse_whitespace(value)
+
+    @field_validator("body", mode="before")
+    @classmethod
+    def _clean_body(cls, value: object) -> object:
+        return _clean_multiline(value)
+
+    @field_validator("author_url", mode="before")
+    @classmethod
+    def _default_scheme(cls, value: object) -> object:
+        return _clean_optional_url(value)
+
+    @field_validator("author_url")
+    @classmethod
+    def _reasonable_url(cls, value: HttpUrl | None) -> HttpUrl | None:
+        if value is None:
+            return None
+        if not _has_public_host(value):
+            raise ValueError("Enter a valid URL, like https://yourdomain.com.")
+        return _check_url_length(value)
+
+    @property
+    def author_link_label(self) -> str:
+        if self.author_url is None:
+            return ""
+        host = str(self.author_url.host or "").removeprefix("www.")
+        return host or str(self.author_url)
+
+
+class DiscussionReply(DiscussionReplyCreate):
+    """A published flat reply, shown under its thread in chronological order."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid", str_strip_whitespace=True)
+
+    id: str = Field(pattern=REPLY_ID_PATTERN)
+    thread_id: str = Field(pattern=THREAD_ID_PATTERN)
+    created_at: datetime
+
+    @property
+    def created_label(self) -> str:
+        return time_ago_label(self.created_at)
+
+    @property
+    def created_iso(self) -> str:
+        return _iso_stamp(self.created_at)
+
+
+# -- 3. Connect requests (moderated, never shown publicly) --------------------
+
+
+class ConnectRequestCreate(BaseModel):
+    """Lightweight Connect form: identity, reason, short intro and contact.
+
+    ``contact`` accepts either an email address or a URL (X, LinkedIn, personal
+    site). It is shared only with the recipient through the operator and is
+    never rendered on a public page.
+    """
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    sender_name: str = Field(min_length=2, max_length=40)
+    sender_role: SenderRole
+    reason: ConnectReason
+    message: str = Field(min_length=MIN_INTRO_LENGTH, max_length=MAX_INTRO_LENGTH)
+    contact: str = Field(min_length=3, max_length=254)
+
+    @field_validator("sender_name", "message", mode="before")
+    @classmethod
+    def _collapse(cls, value: object) -> object:
+        return _collapse_whitespace(value)
+
+    @field_validator("contact", mode="before")
+    @classmethod
+    def _strip_contact(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip()
+        return value
+
+    @field_validator("contact")
+    @classmethod
+    def _valid_contact(cls, value: str) -> str:
+        if "@" in value and "://" not in value:
+            if len(value) > 254:
+                raise ValueError("Email address is too long.")
+            try:
+                return str(_EMAIL_ADAPTER.validate_python(value))
+            except ValidationError as exc:
+                raise ValueError("Enter a valid email or contact link.") from exc
+        candidate = value if "://" in value else "https://" + value.lstrip("/")
+        if len(candidate) > 208:
+            raise ValueError("Contact link is too long.")
+        try:
+            url = _URL_ADAPTER.validate_python(candidate)
+        except ValidationError as exc:
+            raise ValueError("Enter a valid email or contact link.") from exc
+        if not _has_public_host(url):
+            raise ValueError("Enter a valid email or contact link.")
+        if len(str(url)) > 208:
+            raise ValueError("Contact link is too long.")
+        return str(url)
+
+
+class ConnectionRequest(ConnectRequestCreate):
+    """A moderated intro request between a visitor and a founder or poster."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid", str_strip_whitespace=True)
+
+    id: str = Field(pattern=CONNECTION_ID_PATTERN)
+    target_kind: ConnectTargetKind
+    target_id: str = Field(min_length=1, max_length=80)
+    target_label: str = Field(min_length=1, max_length=140)
+    status: ConnectionStatus = "pending"
+    created_at: datetime
+    handled_at: datetime | None = None
+
+    @property
+    def contact_is_email(self) -> bool:
+        return "@" in self.contact and not self.contact.startswith(("http://", "https://"))
+
+    @property
+    def contact_kind_label(self) -> str:
+        return "Email" if self.contact_is_email else "Contact link"
+
+    @property
+    def contact_href(self) -> str:
+        return f"mailto:{self.contact}" if self.contact_is_email else self.contact
+
+    @property
+    def contact_display(self) -> str:
+        return self.contact.removeprefix("mailto:")
+
+    @property
+    def target_kind_label(self) -> str:
+        return "Tool founder" if self.target_kind == "tool" else "Discussion poster"
+
+    @property
+    def target_href(self) -> str:
+        return f"/tools/{self.target_id}" if self.target_kind == "tool" else f"/discussions/{self.target_id}"
+
+    @property
+    def status_label(self) -> str:
+        return {"pending": "Pending", "forwarded": "Forwarded", "dismissed": "Dismissed"}[self.status]
+
+    @property
+    def created_stamp(self) -> str:
+        return _human_stamp(self.created_at)
+
+    @property
+    def handled_stamp(self) -> str:
+        return _human_stamp(self.handled_at)

@@ -1,0 +1,17 @@
+{% from "partials/community_badges.html" import role_badge %}
+{# One flat reply. The reply author's email is never rendered here. #}
+<article id="reply-{{ reply.id }}" class="scroll-mt-28 p-5 sm:p-6">
+  <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+    <span class="text-[13px] font-semibold leading-5 text-slate-900">{{ reply.author_name }}</span>
+    {{ role_badge(reply.author_role) }}
+    {% if reply.author_url %}
+    <a href="{{ reply.author_url }}" target="_blank" rel="noopener noreferrer nofollow" class="inline-flex max-w-[220px] items-center gap-1 truncate rounded-sm text-[11.5px] font-medium text-slate-500 underline decoration-slate-300 underline-offset-4 transition-colors hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20">
+      <i data-lucide="link" class="h-3 w-3 shrink-0" aria-hidden="true"></i>
+      <span class="truncate">{{ reply.author_link_label }}</span>
+    </a>
+    {% endif %}
+    <span aria-hidden="true" class="text-slate-300">·</span>
+    <time datetime="{{ reply.created_iso }}" class="text-[11.5px] leading-4 tabular-nums text-slate-500">{{ reply.created_label }}</time>
+  </div>
+  <p class="mt-2.5 whitespace-pre-line break-words text-pretty text-[13.5px] leading-6 text-slate-700">{{ reply.body }}</p>
+</article>

@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+
+{% block title %}Start a discussion — Stack.{% endblock %}
+{% block meta_description %}Start a discussion on Stack.: ask a stack question, flag a price change, launch your SaaS, or offer agency help. No account needed.{% endblock %}
+
+{% block header %}
+{% include "partials/site_header.html" %}
+{% endblock %}
+
+{% block content %}
+{% set field_errors = errors|default({}) %}
+{% set field_values = values|default({}) %}
+{% set input_base = "h-10 w-full rounded-lg border bg-white px-3 text-[13px] text-slate-900 placeholder:text-slate-400 outline-none transition-[border-color,box-shadow] duration-150 focus:ring-4" %}
+{% set input_ok = "border-slate-200 focus:border-slate-400 focus:ring-slate-900/[0.06]" %}
+{% set input_bad = "border-red-300 focus:border-red-400 focus:ring-red-500/10" %}
+{% set label_class = "block text-[12.5px] font-medium leading-5 text-slate-700" %}
+{% set error_class = "mt-1.5 text-[12px] font-medium leading-5 text-red-600" %}
+
+<div class="mx-auto max-w-3xl px-4 pb-20 pt-6 sm:px-6 sm:pt-8 lg:px-8">
+  <nav aria-label="Breadcrumb" class="mb-6">
+    <ol class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12.5px] leading-5 text-slate-500">
+      <li><a href="/discussions" class="rounded-sm transition-colors hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20">Discussions</a></li>
+      <li aria-hidden="true"><i data-lucide="chevron-right" class="h-3.5 w-3.5 text-slate-300"></i></li>
+      <li><span class="font-medium text-slate-700" aria-current="page">New Post</span></li>
+    </ol>
+  </nav>
+
+  <div class="max-w-2xl">
+    <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">Community</p>
+    <h1 class="mt-2 text-[28px] font-bold leading-tight tracking-[-0.02em] text-slate-900 sm:text-[32px]">Start a discussion</h1>
+    <p class="mt-3 text-pretty text-[14.5px] leading-7 text-slate-500">Ask a stack question, flag a pricing change, launch your tool, or offer collab help. No account needed — a display name, role and private email are all we ask.</p>
+  </div>
+
+  <div class="mt-7 overflow-hidden rounded-xl border border-slate-200 bg-white">
+    <div class="border-b border-slate-200 px-5 py-4 sm:px-6 sm:py-5">
+      <h2 class="text-[15px] font-semibold tracking-[-0.01em] text-slate-900">Thread details</h2>
+      <p class="mt-1 text-[12.5px] leading-5 text-slate-500">Clear titles get better replies. Keep it specific and on-topic.</p>
+    </div>
+
+    <form id="discussion-form" action="/discussions/new" method="post" class="p-5 sm:p-6" novalidate>
+      {# Title #}
+      <div>
+        <div class="flex items-center justify-between gap-3">
+          <label for="discussion-title" class="{{ label_class }}">Title</label>
+          <span class="text-[11px] leading-4 tabular-nums text-slate-400" data-char-count-for="discussion-title">{{ (field_values.title|default(''))|length }}/120</span>
+        </div>
+        <input
+          id="discussion-title"
+          name="title"
+          type="text"
+          value="{{ field_values.title|default('') }}"
+          maxlength="120"
+          placeholder="e.g. Best free-tier alternative to Resend for a small newsletter?"
+          class="{{ input_base }} mt-1.5 {{ input_bad if field_errors.title else input_ok }}"
+          {% if field_errors.title %}aria-invalid="true" aria-describedby="discussion-title-error"{% endif %}
+        >
+        {% if field_errors.title %}
+        <p id="discussion-title-error" role="alert" class="{{ error_class }}">{{ field_errors.title }}</p>
+        {% endif %}
+      </div>
+
+      {# Category #}
+      <fieldset class="mt-5 min-w-0">
+        <legend class="{{ label_class }}">Category</legend>
+        <div class="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {% for category in categories %}
+          <label class="relative inline-flex h-10 cursor-pointer select-none items-center justify-center rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-medium leading-none text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 has-[:checked]:border-slate-900 has-[:checked]:bg-slate-900 has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-slate-900/30 has-[:focus-visible]:ring-offset-2">
+            <input type="radio" name="category" value="{{ category }}" class="sr-only" {% if field_values.category == category %}checked{% endif %}>
+            {{ category }}
+          </label>
+          {% endfor %}
+        </div>
+        {% if field_errors.category %}
+        <p id="discussion-category-error" role="alert" class="{{ error_class }}">{{ field_errors.category }}</p>
+        {% endif %}
+      </fieldset>
+
+      <div class="mt-5 grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+        {# Display Name #}
+        <div>
+          <label for="discussion-name" class="{{ label_class }}">Display Name</label>
+          <input
+            id="discussion-name"
+            name="author_name"
+            type="text"
+            value="{{ field_values.author_name|default('') }}"
+            maxlength="40"
+            placeholder="Your name"
+            autocomplete="name"
+            class="{{ input_base }} mt-1.5 {{ input_bad if field_errors.author_name else input_ok }}"
+            {% if field_errors.author_name %}aria-invalid="true" aria-describedby="discussion-name-error"{% endif %}
+          >
+          {% if field_errors.author_name %}
+          <p id="discussion-name-error" role="alert" class="{{ error_class }}">{{ field_errors.author_name }}</p>
+          {% endif %}
+        </div>
+
+        {# Role #}
+        <div>
+          <label for="discussion-role" class="{{ label_class }}">Role</label>
+          <div class="relative mt-1.5">
+            <select
+              id="discussion-role"
+              name="author_role"
+              class="{{ input_base }} {{ input_bad if field_errors.author_role else input_ok }} cursor-pointer appearance-none pr-9 {{ 'text-slate-400' if not field_values.author_role else '' }}"
+              {% if field_errors.author_role %}aria-invalid="true" aria-describedby="discussion-role-error"{% endif %}
+            >
+              <option value="" disabled {% if not field_values.author_role %}selected{% endif %}>Select role</option>
+              {% for role in author_roles %}
+              <option value="{{ role }}" {% if field_values.author_role == role %}selected{% endif %}>{{ role }}</option>
+              {% endfor %}
+            </select>
+            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400" aria-hidden="true">
+              <i data-lucide="chevron-down" class="h-4 w-4"></i>
+            </span>
+          </div>
+          {% if field_errors.author_role %}
+          <p id="discussion-role-error" role="alert" class="{{ error_class }}">{{ field_errors.author_role }}</p>
+          {% endif %}
+        </div>
+
+        {# Email (private) #}
+        <div>
+          <label for="discussion-email" class="{{ label_class }}">Email <span class="font-normal text-slate-400">(private)</span></label>
+          <input
+            id="discussion-email"
+            name="author_email"
+            type="email"
+            value="{{ field_values.author_email|default('') }}"
+            maxlength="254"
+            placeholder="you@company.com"
+            autocomplete="email"
+            inputmode="email"
+            spellcheck="false"
+            class="{{ input_base }} mt-1.5 {{ input_bad if field_errors.author_email else input_ok }}"
+            {% if field_errors.author_email %}aria-invalid="true" aria-describedby="discussion-email-error"{% elif not field_errors %}aria-describedby="discussion-email-help"{% endif %}
+          >
+          {% if field_errors.author_email %}
+          <p id="discussion-email-error" role="alert" class="{{ error_class }}">{{ field_errors.author_email }}</p>
+          {% else %}
+          <p id="discussion-email-help" class="mt-1.5 text-[11.5px] leading-4 text-slate-500">Never shown publicly. Only used if someone needs to reach you.</p>
+          {% endif %}
+        </div>
+
+        {# Optional link #}
+        <div>
+          <label for="discussion-url" class="{{ label_class }}">X / LinkedIn / Website <span class="font-normal text-slate-400">(optional)</span></label>
+          <input
+            id="discussion-url"
+            name="author_url"
+            type="text"
+            value="{{ field_values.author_url|default('') }}"
+            maxlength="208"
+            placeholder="yourdomain.com"
+            autocomplete="url"
+            inputmode="url"
+            spellcheck="false"
+            class="{{ input_base }} mt-1.5 {{ input_bad if field_errors.author_url else input_ok }}"
+            {% if field_errors.author_url %}aria-invalid="true" aria-describedby="discussion-url-error"{% endif %}
+          >
+          {% if field_errors.author_url %}
+          <p id="discussion-url-error" role="alert" class="{{ error_class }}">{{ field_errors.author_url }}</p>
+          {% endif %}
+        </div>
+
+        {# Linked tool #}
+        <div class="sm:col-span-2">
+          <label for="discussion-tool" class="{{ label_class }}">Linked Tool <span class="font-normal text-slate-400">(optional)</span></label>
+          <div class="relative mt-1.5">
+            <select
+              id="discussion-tool"
+              name="tool_slug"
+              class="{{ input_base }} {{ input_bad if field_errors.tool_slug else input_ok }} cursor-pointer appearance-none pr-9"
+              {% if field_errors.tool_slug %}aria-invalid="true" aria-describedby="discussion-tool-error"{% endif %}
+            >
+              <option value="">No linked tool</option>
+              {% for tool in tools %}
+              <option value="{{ tool.slug }}" {% if field_values.tool_slug == tool.slug %}selected{% endif %}>{{ tool.name }} — {{ tool.category }}</option>
+              {% endfor %}
+            </select>
+            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400" aria-hidden="true">
+              <i data-lucide="chevron-down" class="h-4 w-4"></i>
+            </span>
+          </div>
+          {% if field_errors.tool_slug %}
+          <p id="discussion-tool-error" role="alert" class="{{ error_class }}">{{ field_errors.tool_slug }}</p>
+          {% else %}
+          <p class="mt-1.5 text-[11.5px] leading-4 text-slate-500">Adds a badge linking to that tool's free-tier page.</p>
+          {% endif %}
+        </div>
+      </div>
+
+      {# Body #}
+      <div class="mt-5">
+        <div class="flex items-center justify-between gap-3">
+          <label for="discussion-body" class="{{ label_class }}">Post</label>
+          <span class="text-[11px] leading-4 tabular-nums text-slate-400" data-char-count-for="discussion-body">{{ (field_values.body|default(''))|length }}/2000</span>
+        </div>
+        <textarea
+          id="discussion-body"
+          name="body"
+          rows="7"
+          maxlength="2000"
+          placeholder="Share the context: what you're building, the pricing detail you hit, or exactly what kind of help you're looking for."
+          class="mt-1.5 min-h-[160px] w-full resize-y rounded-lg border bg-white px-3 py-2.5 text-[13px] leading-6 text-slate-900 placeholder:text-slate-400 outline-none transition-[border-color,box-shadow] duration-150 focus:ring-4 {{ input_bad if field_errors.body else input_ok }}"
+          {% if field_errors.body %}aria-invalid="true" aria-describedby="discussion-body-error"{% endif %}
+        >{{ field_values.body|default('') }}</textarea>
+        {% if field_errors.body %}
+        <p id="discussion-body-error" role="alert" class="{{ error_class }}">{{ field_errors.body }}</p>
+        {% endif %}
+      </div>
+
+      <div class="mt-6 flex flex-col-reverse items-stretch gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
+        <p class="flex items-center justify-center gap-1.5 text-[11.5px] leading-4 text-slate-500 sm:justify-start">
+          <i data-lucide="shield-check" class="h-3.5 w-3.5 text-slate-400" aria-hidden="true"></i>
+          No account needed · Email stays private
+        </p>
+        <div class="flex items-center justify-end gap-2">
+          <a href="/discussions" class="inline-flex h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-3.5 text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20">Cancel</a>
+          <button
+            type="submit"
+            class="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 text-[13px] font-semibold leading-none text-white transition-colors hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/30 focus-visible:ring-offset-2"
+          >
+            <i data-lucide="send" class="h-3.5 w-3.5" aria-hidden="true"></i>
+            Post discussion
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

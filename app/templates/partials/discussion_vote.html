@@ -1,0 +1,23 @@
+{# HTMX upvote control for a discussion thread. Swapped outerHTML in place. #}
+{% set is_voted = thread.id in voted_ids %}
+<form
+  id="thread-upvote-{{ thread.id }}"
+  method="post"
+  action="/discussions/{{ thread.id }}/upvote"
+  class="shrink-0"
+  hx-post="/discussions/{{ thread.id }}/upvote"
+  hx-target="#thread-upvote-{{ thread.id }}"
+  hx-swap="outerHTML"
+  hx-disabled-elt="find button"
+>
+  <button
+    type="submit"
+    aria-pressed="{{ 'true' if is_voted else 'false' }}"
+    aria-label="{{ (('Remove upvote from ' if is_voted else 'Upvote ') ~ thread.title) }}"
+    title="{{ 'Remove upvote' if is_voted else 'Upvote' }}"
+    class="flex h-14 w-11 flex-col items-center justify-center gap-1 rounded-lg border text-[12px] font-semibold leading-none tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 disabled:cursor-wait disabled:opacity-70 sm:w-12 {{ 'border-slate-900 bg-slate-900 text-white hover:bg-slate-800' if is_voted else 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950' }}"
+  >
+    <i data-lucide="arrow-up" class="h-4 w-4 {{ '' if is_voted else 'text-slate-400' }}" aria-hidden="true"></i>
+    <span>{{ thread.upvotes }}</span>
+  </button>
+</form>

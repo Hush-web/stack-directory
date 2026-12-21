@@ -178,6 +178,29 @@
     });
   }
 
+  function setupCharCounters() {
+    // Small live counters next to community textareas (Reality Checks, replies,
+    // discussions, Connect intros). Server-rendered values already show the
+    // initial count; this keeps them in sync as the visitor types.
+    document.addEventListener('input', function (event) {
+      var target = event.target;
+      if (!(target instanceof HTMLElement) || !target.id) return;
+      var counter = document.querySelector('[data-char-count-for="' + target.id + '"]');
+      if (!counter) return;
+      var max = target.getAttribute('maxlength');
+      counter.textContent = max ? target.value.length + '/' + max : String(target.value.length);
+    });
+  }
+
+  function focusFirstInvalid(container) {
+    var invalid = container.querySelector('[aria-invalid="true"]');
+    if (invalid) {
+      invalid.focus({ preventScroll: true });
+      return true;
+    }
+    return false;
+  }
+
   function setupHtmxHooks() {
     // Server-side form errors and missing-tool responses are HTML partials.
     // Let HTMX swap them so visitors see an inline message instead of silence.
@@ -221,6 +244,24 @@
         return;
       }
 
+      if (target.id === 'reality-check-form-wrap') {
+        // Validation error: focus the first field to fix. Success: the fresh
+        // form is back, so put the cursor in the name field without scrolling.
+        if (!focusFirstInvalid(target)) {
+          var checkName = target.querySelector('#rc-name');
+          if (checkName) checkName.focus({ preventScroll: true });
+        }
+        return;
+      }
+
+      if (target.id === 'reply-form-wrap') {
+        if (!focusFirstInvalid(target)) {
+          var replyName = target.querySelector('#reply-name');
+          if (replyName) replyName.focus({ preventScroll: true });
+        }
+        return;
+      }
+
       if (target.id !== 'alert-form-wrap') return;
 
       var emailInput = target.querySelector('#alert-email');
@@ -240,6 +281,7 @@
     setupSearchShortcut();
     setupMobileMenu();
     setupRowNavigation();
+    setupCharCounters();
     setupHtmxHooks();
   }
 
