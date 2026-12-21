@@ -1,0 +1,41 @@
+{#
+  Monochrome tool marks. Inline SVG keeps the directory crisp and consistent
+  without loading third-party logos or adding another network request.
+#}
+{% macro tool_icon(key, class_name='h-5 w-5') -%}
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="{{ class_name }}" aria-hidden="true" focusable="false">
+{%- if key == 'resend' -%}
+<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4.5 7.5 7.5 5.5 7.5-5.5"/>
+{%- elif key == 'supabase' -%}
+<path d="M13.4 2.5 4.8 13.1c-.4.5 0 1.2.6 1.2h6.1l-.9 7.2c-.1.8.9 1.2 1.4.6l8.6-10.6c.4-.5 0-1.2-.6-1.2h-6.1l.9-7.2c.1-.8-.9-1.2-1.4-.6Z" fill="currentColor" stroke="none"/>
+{%- elif key == 'clerk' -%}
+<circle cx="12" cy="8" r="3.25"/><path d="M5.25 20c.7-3.3 3.25-5.25 6.75-5.25s6.05 1.95 6.75 5.25"/>
+{%- elif key == 'uploadcare' -%}
+<path d="M12 15.5V4.5"/><path d="m7.75 8.25 4.25-4.25 4.25 4.25"/><path d="M4.5 16v1.75A2.25 2.25 0 0 0 6.75 20h10.5a2.25 2.25 0 0 0 2.25-2.25V16"/>
+{%- elif key == 'twilio' -%}
+<circle cx="7.75" cy="7.75" r="2.35" fill="currentColor" stroke="none"/><circle cx="16.25" cy="7.75" r="2.35" fill="currentColor" stroke="none"/><circle cx="7.75" cy="16.25" r="2.35" fill="currentColor" stroke="none"/><circle cx="16.25" cy="16.25" r="2.35" fill="currentColor" stroke="none"/>
+{%- elif key == 'stripe' -%}
+<path d="M17 7.2c-1.3-.9-2.9-1.5-4.6-1.5-2.8 0-4.7 1.4-4.7 3.5 0 4.3 8.3 2.7 8.3 6.3 0 1.8-1.8 3.1-4.4 3.1-1.9 0-3.7-.7-5-1.8" stroke-width="2.3"/>
+{%- elif key == 'pinata' -%}
+<path d="M12 21s6.5-5.1 6.5-11a6.5 6.5 0 1 0-13 0C5.5 15.9 12 21 12 21Z"/><circle cx="12" cy="10" r="2.25"/>
+{%- elif key == 'openai' -%}
+<rect x="8.8" y="3" width="6.4" height="18" rx="3.2"/><rect x="8.8" y="3" width="6.4" height="18" rx="3.2" transform="rotate(60 12 12)"/><rect x="8.8" y="3" width="6.4" height="18" rx="3.2" transform="rotate(120 12 12)"/>
+{%- elif key == 'google-ai' -%}
+<path d="M12 2.6c.5 5.2 4.2 8.9 9.4 9.4-5.2.5-8.9 4.2-9.4 9.4-.5-5.2-4.2-8.9-9.4-9.4 5.2-.5 8.9-4.2 9.4-9.4Z" fill="currentColor" stroke="none"/>
+{%- elif key == 'auth0' -%}
+<path d="M12 3 5 6v5.4c0 4.3 2.8 7.8 7 9.6 4.2-1.8 7-5.3 7-9.6V6l-7-3Z"/><circle cx="12" cy="10.5" r="1.5"/><path d="M12 12v3"/>
+{%- elif key == 'vercel' -%}
+<path d="M12 4.2 21.4 20H2.6L12 4.2Z" fill="currentColor" stroke="none"/>
+{%- elif key == 'cloudflare' -%}
+<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
+{%- elif key == 'neon' -%}
+<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v6c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3V6"/><path d="M4.5 12v6c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-6"/>
+{%- elif key == 'algolia' -%}
+<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/><circle cx="10.5" cy="10.5" r="1.4" fill="currentColor" stroke="none"/>
+{%- elif key == 'sendgrid' -%}
+<rect x="4" y="4" width="6.5" height="6.5" rx="1.4" fill="currentColor" stroke="none"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.4"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.4"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.4" fill="currentColor" stroke="none"/>
+{%- else -%}
+<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12h8M12 8v8"/>
+{%- endif -%}
+</svg>
+{%- endmacro %}

@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}Submit a Tool — Stack.{% endblock %}
+{% block meta_description %}Submit your SaaS — a developer API or an everyday consumer app — to Stack. for free review. Approved listings go live in the directory with a Verified badge and your own summary. No account needed.{% endblock %}
+
+{% block header %}
+<header class="sticky top-0 z-40 border-b border-slate-200 bg-white">
+  <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+    <a href="/" class="inline-flex shrink-0 items-center gap-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20" aria-label="Stack. home">
+      <span class="grid h-9 w-9 place-items-center rounded-lg bg-slate-900 text-white" aria-hidden="true">
+        <i data-lucide="layers" class="h-[18px] w-[18px]"></i>
+      </span>
+      <span class="flex flex-col leading-none">
+        <span class="text-[17px] font-bold tracking-[-0.02em] text-slate-900">Stack<span class="text-slate-400">.</span></span>
+        <span class="mt-1.5 text-[10.5px] font-medium leading-none tracking-[0.015em] text-slate-500">Verified Free Tiers</span>
+      </span>
+    </a>
+    <a href="/#directory" class="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20">
+      Back to directory
+      <i data-lucide="arrow-right" class="h-3.5 w-3.5" aria-hidden="true"></i>
+    </a>
+  </div>
+</header>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-3xl px-4 pb-20 pt-6 sm:px-6 sm:pt-8 lg:px-8">
+  <nav aria-label="Breadcrumb" class="mb-6">
+    <ol class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12.5px] leading-5 text-slate-500">
+      <li><a href="/#directory" class="rounded-sm transition-colors hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20">SaaS</a></li>
+      <li aria-hidden="true"><i data-lucide="chevron-right" class="h-3.5 w-3.5 text-slate-300"></i></li>
+      <li><span class="font-medium text-slate-700" aria-current="page">Submit a Tool</span></li>
+    </ol>
+  </nav>
+
+  <div class="max-w-2xl">
+    <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">For builders</p>
+    <h1 class="mt-2 text-[28px] font-bold leading-tight tracking-[-0.02em] text-slate-900 sm:text-[32px]">Submit a Tool</h1>
+    <p class="mt-3 text-pretty text-[14.5px] leading-7 text-slate-500">Tell us about your SaaS — a developer API or an everyday consumer app — and its free tier. Write your own summary; it goes live under your tool name. Every submission is checked by a human before it goes live — no account, no login, no spam.</p>
+  </div>
+
+  <div id="submit-panel" class="mt-7 scroll-mt-28">
+    {% if submission %}
+      {% include "partials/submit_success.html" %}
+    {% else %}
+      {% include "partials/submit_form.html" %}
+    {% endif %}
+  </div>
+
+  <section class="mt-8" aria-labelledby="how-review-works">
+    <h2 id="how-review-works" class="sr-only">How review works</h2>
+    <ol class="grid grid-cols-1 gap-4 sm:grid-cols-3" role="list">
+      <li class="rounded-xl border border-slate-200 bg-white p-4">
+        <span class="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold tabular-nums text-slate-700" aria-hidden="true">1</span>
+        <h3 class="mt-3 text-[13px] font-semibold leading-5 text-slate-900">Send the basics</h3>
+        <p class="mt-1 text-[12px] leading-5 text-slate-500">Name, website, a short summary, free tier and paid price. Takes about a minute.</p>
+      </li>
+      <li class="rounded-xl border border-slate-200 bg-white p-4">
+        <span class="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold tabular-nums text-slate-700" aria-hidden="true">2</span>
+        <h3 class="mt-3 text-[13px] font-semibold leading-5 text-slate-900">We check it by hand</h3>
+        <p class="mt-1 text-[12px] leading-5 text-slate-500">A Stack editor opens your pricing page and confirms the free tier is real.</p>
+      </li>
+      <li class="rounded-xl border border-slate-200 bg-white p-4">
+        <span class="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold tabular-nums text-slate-700" aria-hidden="true">3</span>
+        <h3 class="mt-3 text-[13px] font-semibold leading-5 text-slate-900">Verified and live</h3>
+        <p class="mt-1 text-[12px] leading-5 text-slate-500">Approved SaaS tools go live with a Verified badge and your summary. Nothing publishes unchecked.</p>
+      </li>
+    </ol>
+  </section>
+</div>
+{% endblock %}

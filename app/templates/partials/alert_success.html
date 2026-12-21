@@ -1,0 +1,9 @@
+<div class="flex items-start gap-3" role="status" aria-live="polite">
+  <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-emerald-100 bg-white text-emerald-600">
+    <i data-lucide="check-circle-2" class="h-4 w-4" aria-hidden="true"></i>
+  </span>
+  <div class="min-w-0">
+    <h2 id="alert-heading" class="text-[15px] font-semibold tracking-[-0.01em] text-slate-900">{{ 'You are already on the list' if already_subscribed else "You're on the list" }}</h2>
+    <p class="mt-1.5 break-words text-[12.5px] leading-5 text-slate-600">We'll email <span class="font-medium text-slate-800">{{ email }}</span> when {{ tool.name }} updates its free tier or paid pricing.</p>
+  </div>
+</div>

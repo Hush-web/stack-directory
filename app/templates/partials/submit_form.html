@@ -1,0 +1,220 @@
+{# Builder submission form. Rendered on GET /submit and swapped back in (with
+   inline errors and the visitor's values intact) when validation fails. #}
+{% set input_base = "h-10 w-full rounded-lg border bg-white px-3 text-[13px] text-slate-900 placeholder:text-slate-400 outline-none transition-[border-color,box-shadow] duration-150 focus:ring-4" %}
+{% set input_ok = "border-slate-200 focus:border-slate-400 focus:ring-slate-900/[0.06]" %}
+{% set input_bad = "border-red-300 focus:border-red-400 focus:ring-red-500/10" %}
+{% set textarea_base = "min-h-[84px] w-full resize-y rounded-lg border bg-white px-3 py-2.5 text-[13px] leading-5 text-slate-900 placeholder:text-slate-400 outline-none transition-[border-color,box-shadow] duration-150 focus:ring-4" %}
+{% set label_class = "block text-[12.5px] font-medium leading-5 text-slate-700" %}
+{% set error_class = "mt-1.5 text-[12px] font-medium leading-5 text-red-600" %}
+{% set field_errors = errors|default({}) %}
+{% set field_values = values|default({}) %}
+
+<div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+  <div class="border-b border-slate-200 px-5 py-4 sm:px-6 sm:py-5">
+    <h2 class="text-[15px] font-semibold tracking-[-0.01em] text-slate-900">SaaS details</h2>
+    <p class="mt-1 text-[12.5px] leading-5 text-slate-500">Seven quick fields. We check every pricing page by hand before anything goes live.</p>
+  </div>
+
+  <form
+    id="submit-form"
+    class="p-5 sm:p-6"
+    action="/submit"
+    method="post"
+    novalidate
+    hx-post="/submit"
+    hx-target="#submit-panel"
+    hx-swap="innerHTML"
+    hx-disabled-elt="find button[type='submit']"
+    hx-indicator="#submit-progress"
+  >
+    {% if form_error %}
+    <div role="alert" class="mb-5 flex items-start gap-2.5 rounded-lg border border-red-100 bg-red-50 px-3.5 py-3 text-[12.5px] leading-5 text-red-700">
+      <i data-lucide="alert-circle" class="mt-0.5 h-4 w-4 shrink-0 text-red-500" aria-hidden="true"></i>
+      <span>{{ form_error }}</span>
+    </div>
+    {% endif %}
+
+    <div class="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+      {# Tool Name #}
+      <div>
+        <label for="submit-name" class="{{ label_class }}">Tool Name</label>
+        <input
+          id="submit-name"
+          name="name"
+          type="text"
+          value="{{ field_values.name }}"
+          maxlength="64"
+          placeholder="Resend"
+          autocomplete="organization"
+          class="{{ input_base }} mt-1.5 {{ input_bad if field_errors.name else input_ok }}"
+          {% if field_errors.name %}aria-invalid="true" aria-describedby="submit-name-error"{% endif %}
+        >
+        {% if field_errors.name %}
+        <p id="submit-name-error" role="alert" class="{{ error_class }}">{{ field_errors.name }}</p>
+        {% endif %}
+      </div>
+
+      {# Website URL #}
+      <div>
+        <label for="submit-website" class="{{ label_class }}">Website URL</label>
+        <input
+          id="submit-website"
+          name="website"
+          type="url"
+          value="{{ field_values.website }}"
+          maxlength="200"
+          placeholder="https://resend.com"
+          autocomplete="url"
+          inputmode="url"
+          spellcheck="false"
+          class="{{ input_base }} mt-1.5 {{ input_bad if field_errors.website else input_ok }}"
+          {% if field_errors.website %}aria-invalid="true" aria-describedby="submit-website-error"{% elif not field_values.website %}aria-describedby="submit-website-help"{% endif %}
+        >
+        {% if field_errors.website %}
+        <p id="submit-website-error" role="alert" class="{{ error_class }}">{{ field_errors.website }}</p>
+        {% elif not field_values.website %}
+        <p id="submit-website-help" class="mt-1.5 text-[11.5px] leading-4 text-slate-500">No https:// needed — we'll add it for you.</p>
+        {% endif %}
+      </div>
+
+      {# Summary #}
+      <div class="sm:col-span-2">
+        <label for="submit-summary" class="{{ label_class }}">Summary</label>
+        <textarea
+          id="submit-summary"
+          name="summary"
+          rows="3"
+          maxlength="180"
+          placeholder="Simple invoicing and expense tracking for freelancers."
+          class="{{ textarea_base }} mt-1.5 {{ input_bad if field_errors.summary else input_ok }}"
+          {% if field_errors.summary %}aria-invalid="true" aria-describedby="submit-summary-error"{% elif not field_errors %}aria-describedby="submit-summary-help"{% endif %}
+        >{{ field_values.summary }}</textarea>
+        {% if field_errors.summary %}
+        <p id="submit-summary-error" role="alert" class="{{ error_class }}">{{ field_errors.summary }}</p>
+        {% elif not field_errors %}
+        <p id="submit-summary-help" class="mt-1.5 text-[11.5px] leading-4 text-slate-500">One or two sentences about what your SaaS does and who it's for. Shown under your tool name in the directory.</p>
+        {% endif %}
+      </div>
+
+      {# Category #}
+      <div>
+        <label for="submit-category" class="{{ label_class }}">Category</label>
+        <div class="relative mt-1.5">
+          <select
+            id="submit-category"
+            name="category"
+            class="{{ input_base }} {{ input_bad if field_errors.category else input_ok }} cursor-pointer appearance-none pr-9 {{ 'text-slate-400' if not field_values.category else '' }}"
+            {% if field_errors.category %}aria-invalid="true" aria-describedby="submit-category-error"{% endif %}
+          >
+            <option value="" disabled {% if not field_values.category %}selected{% endif %}>Select a category</option>
+            {% for category in categories %}
+            <option value="{{ category }}" {% if field_values.category == category %}selected{% endif %}>{{ category }}</option>
+            {% endfor %}
+          </select>
+          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400" aria-hidden="true">
+            <i data-lucide="chevron-down" class="h-4 w-4"></i>
+          </span>
+        </div>
+        {% if field_errors.category %}
+        <p id="submit-category-error" role="alert" class="{{ error_class }}">{{ field_errors.category }}</p>
+        {% endif %}
+      </div>
+
+      {# Free Tier Limit #}
+      <div>
+        <label for="submit-free-tier-limit" class="{{ label_class }}">Free Tier Limit</label>
+        <input
+          id="submit-free-tier-limit"
+          name="free_tier_limit"
+          type="text"
+          value="{{ field_values.free_tier_limit }}"
+          maxlength="36"
+          placeholder="3,000 emails/mo"
+          class="{{ input_base }} mt-1.5 {{ input_bad if field_errors.free_tier_limit else input_ok }}"
+          {% if field_errors.free_tier_limit %}aria-invalid="true" aria-describedby="submit-free-tier-limit-error"{% endif %}
+        >
+        {% if field_errors.free_tier_limit %}
+        <p id="submit-free-tier-limit-error" role="alert" class="{{ error_class }}">{{ field_errors.free_tier_limit }}</p>
+        {% endif %}
+      </div>
+
+      {# Paid Starting Price #}
+      <div>
+        <label for="submit-paid-starts-at" class="{{ label_class }}">Paid Starting Price</label>
+        <input
+          id="submit-paid-starts-at"
+          name="paid_starts_at"
+          type="text"
+          value="{{ field_values.paid_starts_at }}"
+          maxlength="24"
+          placeholder="$20/mo"
+          class="{{ input_base }} mt-1.5 {{ input_bad if field_errors.paid_starts_at else input_ok }}"
+          {% if field_errors.paid_starts_at %}aria-invalid="true" aria-describedby="submit-paid-starts-at-error"{% endif %}
+        >
+        {% if field_errors.paid_starts_at %}
+        <p id="submit-paid-starts-at-error" role="alert" class="{{ error_class }}">{{ field_errors.paid_starts_at }}</p>
+        {% endif %}
+      </div>
+
+      {# Credit Card Required? #}
+      <fieldset class="min-w-0">
+        <legend class="{{ label_class }}">Credit Card Required?</legend>
+        <div class="mt-1.5 grid grid-cols-2 gap-2">
+          <label class="relative inline-flex h-10 cursor-pointer select-none items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-[13px] font-medium leading-none text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 has-[:checked]:border-slate-900 has-[:checked]:bg-slate-900 has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-slate-900/30 has-[:focus-visible]:ring-offset-2">
+            <input type="radio" name="cc_required" value="no" class="sr-only" {% if field_values.cc_required == 'no' %}checked{% endif %}>
+            No
+          </label>
+          <label class="relative inline-flex h-10 cursor-pointer select-none items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-[13px] font-medium leading-none text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 has-[:checked]:border-slate-900 has-[:checked]:bg-slate-900 has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-slate-900/30 has-[:focus-visible]:ring-offset-2">
+            <input type="radio" name="cc_required" value="yes" class="sr-only" {% if field_values.cc_required == 'yes' %}checked{% endif %}>
+            Yes
+          </label>
+        </div>
+        {% if field_errors.cc_required %}
+        <p id="submit-cc_required-error" role="alert" class="{{ error_class }}">{{ field_errors.cc_required }}</p>
+        {% else %}
+        <p class="mt-1.5 text-[11.5px] leading-4 text-slate-500">Does the free tier ask for a card up front?</p>
+        {% endif %}
+      </fieldset>
+
+      {# Founder Email #}
+      <div class="sm:col-span-2">
+        <label for="submit-founder-email" class="{{ label_class }}">Founder Email</label>
+        <input
+          id="submit-founder-email"
+          name="founder_email"
+          type="email"
+          value="{{ field_values.founder_email }}"
+          maxlength="254"
+          placeholder="you@company.com"
+          autocomplete="email"
+          inputmode="email"
+          spellcheck="false"
+          class="{{ input_base }} mt-1.5 {{ input_bad if field_errors.founder_email else input_ok }}"
+          {% if field_errors.founder_email %}aria-invalid="true" aria-describedby="submit-founder-email-error"{% elif not field_errors %}aria-describedby="submit-founder-email-help"{% endif %}
+        >
+        {% if field_errors.founder_email %}
+        <p id="submit-founder-email-error" role="alert" class="{{ error_class }}">{{ field_errors.founder_email }}</p>
+        {% elif not field_errors %}
+        <p id="submit-founder-email-help" class="mt-1.5 text-[11.5px] leading-4 text-slate-500">Only used to confirm your listing — never shown on the site.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="mt-6 flex flex-col-reverse items-stretch gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
+      <p class="flex items-center justify-center gap-1.5 text-[11.5px] leading-4 text-slate-500 sm:justify-start">
+        <i data-lucide="shield-check" class="h-3.5 w-3.5 text-slate-400" aria-hidden="true"></i>
+        Free review · No account needed
+      </p>
+      <button
+        type="submit"
+        class="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 text-[13px] font-semibold leading-none text-white transition-colors hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/30 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70"
+      >
+        <span id="submit-progress" class="htmx-indicator inline-flex h-3.5 w-3.5 items-center justify-center" aria-hidden="true">
+          <span class="block h-3.5 w-3.5 animate-spin rounded-full border-[1.5px] border-white/40 border-t-white"></span>
+        </span>
+        Submit for review
+        <i data-lucide="arrow-right" class="h-4 w-4" aria-hidden="true"></i>
+      </button>
+    </div>
+  </form>
+</div>

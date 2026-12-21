@@ -1,0 +1,363 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import tool_icon %}
+
+{% block title %}{{ tool.name }} free tier, pricing & limits — Stack.{% endblock %}
+{% block meta_description %}{{ tool.name }} summary, free tier limits, paid pricing, credit card requirements and verified listing details. {{ tool.tagline }}{% endblock %}
+
+{% block header %}
+<header class="sticky top-0 z-40 border-b border-slate-200 bg-white">
+  <div class="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:gap-4 sm:px-6 lg:px-8">
+    <a href="/" class="inline-flex shrink-0 items-center gap-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20" aria-label="Stack. home">
+      <span class="grid h-9 w-9 place-items-center rounded-lg bg-slate-900 text-white" aria-hidden="true">
+        <i data-lucide="layers" class="h-[18px] w-[18px]"></i>
+      </span>
+      <span class="flex flex-col leading-none">
+        <span class="text-[17px] font-bold tracking-[-0.02em] text-slate-900">Stack<span class="text-slate-400">.</span></span>
+        <span class="mt-1.5 hidden text-[10.5px] font-medium leading-none tracking-[0.015em] text-slate-500 sm:block">Verified Free Tiers</span>
+      </span>
+    </a>
+
+    <form action="/" method="get" role="search" class="mx-auto hidden min-w-0 flex-1 justify-center md:flex">
+      <div class="relative w-full max-w-md">
+        <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400" aria-hidden="true">
+          <i data-lucide="search" class="h-4 w-4"></i>
+        </span>
+        <label for="nav-search" class="sr-only">Search SaaS tools</label>
+        <input
+          id="nav-search"
+          name="q"
+          type="search"
+          placeholder="Search SaaS..."
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          enterkeyhint="search"
+          data-search-input
+          class="h-9 w-full rounded-lg border border-slate-200 bg-slate-50/70 pl-9 pr-10 text-[13px] text-slate-900 placeholder:text-slate-400 outline-none transition-[border-color,background-color,box-shadow] duration-150 focus:border-slate-400 focus:bg-white focus:ring-4 focus:ring-slate-900/[0.05]"
+        >
+        <kbd class="pointer-events-none absolute right-2.5 top-1/2 hidden h-5 min-w-[20px] -translate-y-1/2 items-center justify-center rounded border border-slate-200 bg-white px-1.5 font-sans text-[10.5px] font-medium leading-none text-slate-400 sm:inline-flex" aria-hidden="true">/</kbd>
+      </div>
+    </form>
+
+    <div class="ml-auto flex shrink-0 items-center gap-2 sm:gap-2.5 md:ml-0">
+      <a href="/submit" class="hidden h-9 items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3.5 text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 sm:inline-flex">Submit a Tool</a>
+      <a href="mailto:hello@stack.directory?subject=Get%20Featured%20listing%20(%2429)" class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg bg-slate-900 px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-slate-800">Get Featured ($29)</a>
+    </div>
+  </div>
+
+  <div class="border-t border-slate-200 px-4 py-3 sm:px-6 md:hidden">
+    <form action="/" method="get" role="search" class="relative mx-auto max-w-xl">
+      <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400" aria-hidden="true">
+        <i data-lucide="search" class="h-4 w-4"></i>
+      </span>
+      <label for="nav-search-mobile" class="sr-only">Search SaaS tools</label>
+      <input
+        id="nav-search-mobile"
+        name="q"
+        type="search"
+        placeholder="Search SaaS..."
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        enterkeyhint="search"
+        data-search-input
+        class="h-9 w-full rounded-lg border border-slate-200 bg-slate-50/70 pl-9 pr-3 text-[13px] text-slate-900 placeholder:text-slate-400 outline-none transition-[border-color,background-color,box-shadow] duration-150 focus:border-slate-400 focus:bg-white focus:ring-4 focus:ring-slate-900/[0.05]"
+      >
+    </form>
+  </div>
+</header>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-6 sm:pt-8 lg:px-8">
+  <nav aria-label="Breadcrumb" class="mb-6">
+    <ol class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12.5px] leading-5 text-slate-500">
+      <li><a href="/#directory" class="rounded-sm transition-colors hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20">SaaS</a></li>
+      <li aria-hidden="true"><i data-lucide="chevron-right" class="h-3.5 w-3.5 text-slate-300"></i></li>
+      <li><a href="/?category={{ tool.category|urlencode }}#directory" class="rounded-sm transition-colors hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20">{{ tool.category }}</a></li>
+      <li aria-hidden="true"><i data-lucide="chevron-right" class="h-3.5 w-3.5 text-slate-300"></i></li>
+      <li><span class="font-medium text-slate-700" aria-current="page">{{ tool.name }}</span></li>
+    </ol>
+  </nav>
+
+  <section aria-labelledby="tool-title">
+    <div class="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
+      <div class="flex min-w-0 items-start gap-4 sm:gap-5">
+        <div class="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-900 sm:h-[72px] sm:w-[72px]">
+          {{ tool_icon(tool.icon, 'h-8 w-8 sm:h-9 sm:w-9') }}
+        </div>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h1 id="tool-title" class="text-[28px] font-bold leading-tight tracking-[-0.02em] text-slate-900 sm:text-3xl">{{ tool.name }}</h1>
+            <span class="inline-flex items-center gap-1 rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-[11.5px] font-semibold leading-4 text-emerald-700">
+              <i data-lucide="check" class="h-3 w-3" aria-hidden="true"></i>
+              {{ tool.verified_label }}
+            </span>
+          </div>
+
+          <div class="mt-3 flex flex-wrap items-center gap-1.5">
+            <span class="inline-flex items-center rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11.5px] font-medium leading-4 text-slate-600">Category: {{ tool.category }}</span>
+            {% if tool.is_community %}
+            <span class="inline-flex items-center rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11.5px] font-medium leading-4 text-slate-600">Community listing</span>
+            <span class="inline-flex items-center rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11.5px] font-medium leading-4 tabular-nums text-slate-600">Reviewed {{ tool.reviewed_on }}</span>
+            {% else %}
+            <span class="inline-flex items-center rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11.5px] font-medium leading-4 text-slate-600">{{ tool.protocols }}</span>
+            <span class="inline-flex items-center rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11.5px] font-medium leading-4 tabular-nums text-slate-600">Latency: {{ tool.latency }}</span>
+            <span class="inline-flex items-center rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11.5px] font-medium leading-4 tabular-nums text-slate-600">{{ tool.uptime }} Uptime</span>
+            {% endif %}
+          </div>
+
+          <p class="mt-3.5 max-w-2xl text-[14px] leading-6 text-slate-500">{{ tool.tagline }}</p>
+        </div>
+      </div>
+
+      <div class="flex shrink-0 flex-wrap items-center gap-2.5">
+        <a href="{{ tool.website }}" target="_blank" rel="noopener noreferrer" class="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 text-[13px] font-semibold leading-none text-white transition-colors hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
+          Visit Official Site
+          <i data-lucide="arrow-up-right" class="h-4 w-4" aria-hidden="true"></i>
+        </a>
+        {% if compare_with %}
+        <a href="#comparisons" class="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-[13px] font-semibold leading-none text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20">
+          <i data-lucide="arrow-left-right" class="h-4 w-4 text-slate-400" aria-hidden="true"></i>
+          Compare with {{ compare_with.name }}
+        </a>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <div class="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <div class="flex min-w-0 flex-col gap-6 lg:col-span-2">
+
+      {# 1. Free Tier Breakdown #}
+      <section class="overflow-hidden rounded-xl border border-slate-200 bg-white" aria-labelledby="free-tier-heading">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4 sm:px-6">
+          <h2 id="free-tier-heading" class="text-[15px] font-semibold tracking-[-0.01em] text-slate-900">Free Tier Breakdown</h2>
+          {% if tool.is_community %}
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-[11.5px] font-semibold leading-4 text-emerald-700">
+            <span class="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
+            {{ tool.free_tier_label }}
+          </span>
+          {% elif tool.free_tier_kind == 'standing' %}
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-[11.5px] font-semibold leading-4 text-emerald-700">
+            <span class="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
+            {{ tool.free_tier_label }}
+          </span>
+          {% elif tool.free_tier_kind == 'trial' %}
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11.5px] font-semibold leading-4 text-amber-700">
+            <span class="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>
+            {{ tool.free_tier_label }}
+          </span>
+          {% else %}
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-red-100 bg-red-50 px-2.5 py-1 text-[11.5px] font-semibold leading-4 text-red-600">
+            <span class="h-1.5 w-1.5 rounded-full bg-red-500" aria-hidden="true"></span>
+            {{ tool.free_tier_label }}
+          </span>
+          {% endif %}
+        </div>
+        <div class="p-5 sm:p-6">
+          <ul class="space-y-3" role="list">
+            {% for item in tool.free_breakdown %}
+            <li class="flex items-start gap-3 text-[13.5px] leading-6 text-slate-700">
+              <span class="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-slate-300" aria-hidden="true"></span>
+              <span>{{ item }}</span>
+            </li>
+            {% endfor %}
+          </ul>
+
+          <div class="mt-5 grid grid-cols-1 gap-4 rounded-lg border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2 sm:gap-6">
+            <div>
+              <p class="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-500">Credit card</p>
+              <div class="mt-2 flex items-start gap-2">
+                {% if tool.cc_required %}
+                <i data-lucide="minus-circle" class="mt-0.5 h-4 w-4 shrink-0 text-red-500" aria-hidden="true"></i>
+                {% else %}
+                <i data-lucide="check-circle-2" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true"></i>
+                {% endif %}
+                <p class="text-[12.5px] leading-5 text-slate-700">{{ tool.cc_note }}</p>
+              </div>
+            </div>
+            <div>
+              <p class="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-500">Support</p>
+              <p class="mt-2 text-[12.5px] leading-5 text-slate-700">{{ tool.support_level }}</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {# 2. Paid Pricing Tiers #}
+      <section class="overflow-hidden rounded-xl border border-slate-200 bg-white" aria-labelledby="pricing-heading">
+        <div class="border-b border-slate-200 px-5 py-4 sm:px-6">
+          <h2 id="pricing-heading" class="text-[15px] font-semibold tracking-[-0.01em] text-slate-900">Paid Pricing Tiers</h2>
+        </div>
+        <div class="p-5 sm:p-6">
+          {% if tool.is_community %}
+          {# Community listings only carry the starting price an editor verified. #}
+          <article class="flex flex-col rounded-lg border border-slate-200 bg-white p-5">
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="text-[13px] font-semibold leading-5 text-slate-900">Paid plans start at</h3>
+              <span class="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-semibold leading-4 text-slate-600">Starting price</span>
+            </div>
+            <div class="mt-3 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+              <span class="text-[26px] font-bold leading-8 tracking-[-0.02em] tabular-nums text-slate-900">{{ tool.paid_starts_at }}</span>
+            </div>
+            <p class="mt-2 text-[12.5px] leading-5 text-slate-500">Verified by a Stack editor on {{ tool.reviewed_on }}. Full plan details and usage limits are on the vendor's pricing page.</p>
+            <ul class="mt-4 space-y-2.5 border-t border-slate-100 pt-4" role="list">
+              <li class="flex items-start gap-2.5 text-[12.5px] leading-5 text-slate-700">
+                <i data-lucide="check" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-800" aria-hidden="true"></i>
+                <span>Free tier: {{ tool.free_tier_limit }}</span>
+              </li>
+              <li class="flex items-start gap-2.5 text-[12.5px] leading-5 text-slate-700">
+                <i data-lucide="check" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-800" aria-hidden="true"></i>
+                <span>Credit card {{ 'required' if tool.cc_required else 'not required' }} for the free tier</span>
+              </li>
+              <li class="flex items-start gap-2.5 text-[12.5px] leading-5 text-slate-700">
+                <i data-lucide="check" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-800" aria-hidden="true"></i>
+                <span>Confirm current plan terms on the vendor's site</span>
+              </li>
+            </ul>
+          </article>
+          {% else %}
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {% for tier in tool.tiers %}
+            <article class="flex flex-col rounded-lg border border-slate-200 bg-white p-5">
+              <div class="flex items-center justify-between gap-3">
+                <h3 class="text-[13px] font-semibold leading-5 text-slate-900">{{ tier.name }}</h3>
+                {% if loop.first %}
+                <span class="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-semibold leading-4 text-slate-600">Most popular</span>
+                {% endif %}
+              </div>
+              <div class="mt-3 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                <span class="text-[26px] font-bold leading-8 tracking-[-0.02em] tabular-nums text-slate-900">{{ tier.price }}</span>
+                {% if tier.cadence %}
+                <span class="text-[12px] font-medium leading-5 text-slate-500">{{ tier.cadence }}</span>
+                {% endif %}
+              </div>
+              <p class="mt-2 text-[12.5px] leading-5 text-slate-500">{{ tier.description }}</p>
+              <ul class="mt-4 flex-1 space-y-2.5 border-t border-slate-100 pt-4" role="list">
+                {% for feature in tier.features %}
+                <li class="flex items-start gap-2.5 text-[12.5px] leading-5 text-slate-700">
+                  <i data-lucide="check" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-800" aria-hidden="true"></i>
+                  <span>{{ feature }}</span>
+                </li>
+                {% endfor %}
+              </ul>
+            </article>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+      </section>
+
+      {# 3. Pros & Cons #}
+      <section class="overflow-hidden rounded-xl border border-slate-200 bg-white" aria-labelledby="pros-cons-heading">
+        <div class="border-b border-slate-200 px-5 py-4 sm:px-6">
+          <h2 id="pros-cons-heading" class="text-[15px] font-semibold tracking-[-0.01em] text-slate-900">Pros &amp; Cons</h2>
+        </div>
+        {% if tool.is_community %}
+        <div class="p-5 sm:p-6">
+          <p class="text-[13px] leading-6 text-slate-600">Community listings only publish what a builder can confirm on the pricing page. A Stack editor has checked the free tier and starting price above; full pros, cons and technical ratings aren't published for this listing yet.</p>
+        </div>
+        {% else %}
+        <div class="grid grid-cols-1 gap-6 p-5 sm:p-6 md:grid-cols-2 md:gap-8">
+          <div>
+            <h3 class="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-slate-500">What works well</h3>
+            <ul class="mt-3.5 space-y-3" role="list">
+              {% for pro in tool.pros %}
+              <li class="flex items-start gap-2.5 text-[13px] leading-5 text-slate-700">
+                <i data-lucide="check-circle-2" class="mt-px h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true"></i>
+                <span>{{ pro }}</span>
+              </li>
+              {% endfor %}
+            </ul>
+          </div>
+          <div>
+            <h3 class="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-slate-500">What to watch for</h3>
+            <ul class="mt-3.5 space-y-3" role="list">
+              {% for con in tool.cons %}
+              <li class="flex items-start gap-2.5 text-[13px] leading-5 text-slate-700">
+                <i data-lucide="minus-circle" class="mt-px h-4 w-4 shrink-0 text-red-500" aria-hidden="true"></i>
+                <span>{{ con }}</span>
+              </li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+        {% endif %}
+      </section>
+    </div>
+
+    <aside class="flex min-w-0 flex-col gap-6" aria-label="Tool summary, alerts and comparisons">
+
+      {# At a Glance #}
+      <section class="overflow-hidden rounded-xl border border-slate-200 bg-white" aria-labelledby="glance-heading">
+        <div class="border-b border-slate-200 px-5 py-4 sm:px-6">
+          <h2 id="glance-heading" class="text-[15px] font-semibold tracking-[-0.01em] text-slate-900">At a Glance</h2>
+        </div>
+        <dl class="divide-y divide-slate-100 px-5 py-1.5 sm:px-6">
+          <div class="flex items-start justify-between gap-4 py-2.5">
+            <dt class="shrink-0 text-[12.5px] leading-5 text-slate-500">Free Tier Limit</dt>
+            <dd class="text-right text-[12.5px] font-medium leading-5 tabular-nums text-slate-900">{{ tool.free_tier_limit }}</dd>
+          </div>
+          <div class="flex items-start justify-between gap-4 py-2.5">
+            <dt class="shrink-0 text-[12.5px] leading-5 text-slate-500">Starting Paid</dt>
+            <dd class="text-right text-[12.5px] font-medium leading-5 tabular-nums text-slate-900">{{ tool.paid_starts_at }}</dd>
+          </div>
+          <div class="flex items-start justify-between gap-4 py-2.5">
+            <dt class="shrink-0 text-[12.5px] leading-5 text-slate-500">Credit Card Needed?</dt>
+            <dd class="inline-flex items-center justify-end gap-1.5 text-right text-[12.5px] font-medium leading-5 {{ 'text-red-600' if tool.cc_required else 'text-emerald-700' }}">
+              <span class="h-1.5 w-1.5 rounded-full {{ 'bg-red-500' if tool.cc_required else 'bg-emerald-500' }}" aria-hidden="true"></span>
+              {{ tool.cc_glance_label }}
+            </dd>
+          </div>
+          <div class="flex items-start justify-between gap-4 py-2.5">
+            <dt class="shrink-0 text-[12.5px] leading-5 text-slate-500">SDKs</dt>
+            <dd class="max-w-[210px] text-right text-[12.5px] font-medium leading-5 text-slate-900">{{ tool.sdks_label }}</dd>
+          </div>
+          <div class="flex items-start justify-between gap-4 py-2.5">
+            <dt class="shrink-0 text-[12.5px] leading-5 text-slate-500">Self-Hostable?</dt>
+            <dd class="text-right text-[12.5px] font-medium leading-5 text-slate-900">{{ tool.self_hostable_label }}</dd>
+          </div>
+          <div class="flex items-start justify-between gap-4 py-2.5">
+            <dt class="shrink-0 text-[12.5px] leading-5 text-slate-500">Last Verified</dt>
+            <dd class="text-right text-[12.5px] font-medium leading-5 tabular-nums text-slate-900">{{ tool.last_verified }}</dd>
+          </div>
+        </dl>
+      </section>
+
+      {# Pricing change alerts #}
+      <section class="rounded-xl border border-indigo-100 bg-indigo-50/60 p-5 sm:p-6" aria-labelledby="alert-heading">
+        <div id="alert-form-wrap">
+          {% include "partials/alert_form.html" %}
+        </div>
+      </section>
+
+      {# Popular Comparisons #}
+      <section id="comparisons" class="scroll-mt-24 overflow-hidden rounded-xl border border-slate-200 bg-white" aria-labelledby="comparisons-heading">
+        <div class="border-b border-slate-200 px-5 py-4 sm:px-6">
+          <h2 id="comparisons-heading" class="text-[15px] font-semibold tracking-[-0.01em] text-slate-900">Popular Comparisons</h2>
+        </div>
+        {% if comparisons %}
+        <ul class="divide-y divide-slate-100 px-5 sm:px-6" role="list">
+          {% for other in comparisons %}
+          <li>
+            <a href="{{ url_for('tool_detail', slug=other.slug) }}" class="group flex items-center justify-between gap-3 py-3 text-[13px] font-medium leading-5 text-slate-700 transition-colors hover:text-slate-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20" title="View {{ other.name }} free tier and pricing">
+              <span class="flex min-w-0 items-center gap-2.5">
+                <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-slate-600">
+                  {{ tool_icon(other.icon, 'h-3.5 w-3.5') }}
+                </span>
+                <span class="truncate">{{ tool.name }} vs {{ other.name }}</span>
+              </span>
+              <i data-lucide="arrow-up-right" class="h-3.5 w-3.5 shrink-0 text-slate-300 transition-colors group-hover:text-slate-700" aria-hidden="true"></i>
+            </a>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="px-5 py-5 text-[12.5px] leading-5 text-slate-500 sm:px-6">No comparisons have been published for this tool yet.</p>
+        {% endif %}
+      </section>
+    </aside>
+  </div>
+</div>
+{% endblock %}

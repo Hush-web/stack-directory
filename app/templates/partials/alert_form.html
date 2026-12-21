@@ -1,0 +1,49 @@
+{% set field_error = error|default('') %}
+{% set field_email = email|default('') %}
+<div class="flex items-start gap-3">
+  <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-100 bg-white text-indigo-600">
+    <i data-lucide="bell" class="h-4 w-4" aria-hidden="true"></i>
+  </span>
+  <div class="min-w-0">
+    <h2 id="alert-heading" class="text-[15px] font-semibold tracking-[-0.01em] text-slate-900">Notify me if pricing changes</h2>
+    <p class="mt-1.5 text-[12.5px] leading-5 text-slate-600">One short email when {{ tool.name }} changes its free tier or paid pricing. No noise, unsubscribe anytime.</p>
+  </div>
+</div>
+
+<form
+  class="mt-4 space-y-2.5"
+  hx-post="/api/alerts"
+  hx-target="#alert-form-wrap"
+  hx-swap="innerHTML"
+  hx-disabled-elt="find button"
+  aria-labelledby="alert-heading"
+>
+  <input type="hidden" name="tool_slug" value="{{ tool.slug }}">
+  <div>
+    <label for="alert-email" class="sr-only">Email address</label>
+    <input
+      id="alert-email"
+      name="email"
+      type="email"
+      required
+      maxlength="254"
+      value="{{ field_email }}"
+      placeholder="you@company.com"
+      autocomplete="email"
+      inputmode="email"
+      class="h-10 w-full rounded-lg border {{ 'border-red-300 focus:border-red-400 focus:ring-red-500/10' if field_error else 'border-slate-200 focus:border-indigo-400 focus:ring-indigo-500/10' }} bg-white px-3 text-[13px] text-slate-900 placeholder:text-slate-400 outline-none transition-[border-color,box-shadow] duration-150 focus:ring-4"
+      {% if field_error %}aria-invalid="true" aria-describedby="alert-error"{% endif %}
+    >
+  </div>
+  {% if field_error %}
+  <p id="alert-error" role="alert" class="text-[12px] font-medium leading-5 text-red-600">{{ field_error }}</p>
+  {% endif %}
+  <button type="submit" class="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 text-[13px] font-semibold leading-none text-white transition-colors hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-70">
+    <i data-lucide="bell" class="h-4 w-4" aria-hidden="true"></i>
+    Alert Me
+  </button>
+  <p class="flex items-center justify-center gap-1.5 pt-0.5 text-center text-[11px] leading-4 text-slate-500">
+    <i data-lucide="lock" class="h-3 w-3" aria-hidden="true"></i>
+    No spam. One email per pricing change.
+  </p>
+</form>

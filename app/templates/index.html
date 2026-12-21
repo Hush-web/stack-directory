@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+
+{% block title %}Stack. — Verified Free Tiers{% endblock %}
+{% block meta_description %}Compare verified free tier limits, pricing, and credit card requirements across top SaaS tools — from developer APIs to everyday apps. Search by category, filter by no credit card required, and see what you can use for free.{% endblock %}
+
+{% block header %}
+<header class="sticky top-0 z-40 border-b border-slate-200 bg-white">
+  <div class="relative mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+    <a href="/" class="inline-flex shrink-0 items-center gap-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20" aria-label="Stack. home">
+      <span class="grid h-9 w-9 place-items-center rounded-lg bg-slate-900 text-white" aria-hidden="true">
+        <i data-lucide="layers" class="h-[18px] w-[18px]"></i>
+      </span>
+      <span class="flex flex-col leading-none">
+        <span class="text-[17px] font-bold tracking-[-0.02em] text-slate-900">Stack<span class="text-slate-400">.</span></span>
+        <span class="mt-1.5 text-[10.5px] font-medium leading-none tracking-[0.015em] text-slate-500">Verified Free Tiers</span>
+      </span>
+    </a>
+
+    <nav class="absolute left-1/2 hidden -translate-x-1/2 items-center gap-0.5 lg:flex" aria-label="Primary navigation">
+      <a href="/#directory" aria-current="page" class="rounded-lg bg-slate-100/80 px-3 py-2 text-[13px] font-medium text-slate-900">Browse</a>
+      <a href="/#directory" class="rounded-lg px-3 py-2 text-[13px] font-medium text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900">Pricing Comparisons</a>
+      <a href="/#directory" class="rounded-lg px-3 py-2 text-[13px] font-medium text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900">Affiliate Perks</a>
+      <a href="/#directory" class="rounded-lg px-3 py-2 text-[13px] font-medium text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900">Guides</a>
+    </nav>
+
+    <div class="flex items-center gap-2 sm:gap-2.5">
+      <a href="/submit" class="hidden h-9 items-center justify-center rounded-lg border border-slate-300 bg-white px-3.5 text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 sm:inline-flex">Submit a Tool</a>
+      <a href="mailto:hello@stack.directory?subject=Get%20Featured%20listing%20(%2429)" class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-lg bg-slate-900 px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-slate-800">Get Featured ($29)</a>
+      <button type="button" id="mobile-menu-button" class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 lg:hidden" aria-controls="mobile-menu" aria-expanded="false" aria-label="Open navigation menu">
+        <i data-lucide="menu" class="h-[18px] w-[18px]" aria-hidden="true"></i>
+      </button>
+    </div>
+  </div>
+
+  <div id="mobile-menu" class="hidden border-t border-slate-200 bg-white lg:hidden">
+    <nav class="mx-auto flex max-w-7xl flex-col px-4 py-2 sm:px-6" aria-label="Mobile navigation">
+      <a href="/#directory" class="rounded-lg px-2 py-2.5 text-sm font-medium text-slate-900">Browse</a>
+      <a href="/#directory" class="rounded-lg px-2 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900">Pricing Comparisons</a>
+      <a href="/#directory" class="rounded-lg px-2 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900">Affiliate Perks</a>
+      <a href="/#directory" class="rounded-lg px-2 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900">Guides</a>
+      <a href="/submit" class="mt-2 rounded-lg border border-slate-200 px-3 py-2.5 text-center text-sm font-medium text-slate-700 sm:hidden">Submit a Tool</a>
+    </nav>
+  </div>
+</header>
+{% endblock %}
+
+{% block content %}
+<section class="mx-auto max-w-7xl px-4 pb-7 pt-12 sm:px-6 sm:pt-14 lg:px-8" aria-labelledby="hero-heading">
+  <div class="mx-auto max-w-3xl text-center">
+    <h1 id="hero-heading" class="text-balance text-[32px] font-bold leading-[1.12] tracking-[-0.02em] text-slate-900 sm:text-[40px] lg:text-[44px]">The Open SaaS Comparison Directory</h1>
+    <p class="mx-auto mt-4 max-w-2xl text-pretty text-[15px] leading-7 text-slate-500 sm:text-base">Compare verified free tier limits, pricing, and requirements across top SaaS tools—from developer APIs to everyday apps. Updated weekly.</p>
+  </div>
+
+  <form id="directory-controls" action="/" method="get" role="search" class="mx-auto mt-7 max-w-5xl" novalidate>
+    <div class="mx-auto max-w-xl">
+      <div class="relative">
+        <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400" aria-hidden="true">
+          <i data-lucide="search" class="h-[18px] w-[18px]"></i>
+        </span>
+        <label for="api-search" class="sr-only">Search SaaS tools</label>
+        <input
+          id="api-search"
+          name="q"
+          type="search"
+          value="{{ query }}"
+          placeholder="Search SaaS, design, CRM, AI, email, storage..."
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          enterkeyhint="search"
+          data-search-input
+          class="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-14 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-[border-color,box-shadow] duration-150 focus:border-slate-400 focus:ring-4 focus:ring-slate-900/[0.06]"
+          hx-get="/partials/table"
+          hx-trigger="keyup changed delay:200ms, search"
+          hx-target="#api-table-body"
+          hx-swap="innerHTML"
+          hx-include="#directory-controls"
+          hx-sync="#directory-controls:replace"
+          hx-indicator="#search-status"
+        >
+        <button type="button" id="search-clear" class="absolute right-2 top-1/2 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20" aria-label="Clear search">
+          <i data-lucide="x" class="h-4 w-4" aria-hidden="true"></i>
+        </button>
+        <kbd id="search-shortcut" class="pointer-events-none absolute right-3 top-1/2 hidden h-5 min-w-[20px] -translate-y-1/2 items-center justify-center rounded border border-slate-200 bg-slate-50 px-1.5 font-sans text-[10.5px] font-medium leading-none text-slate-400 sm:inline-flex" aria-hidden="true">/</kbd>
+        <span id="search-status" class="htmx-indicator pointer-events-none absolute right-10 top-1/2 flex h-4 w-4 -translate-y-1/2 items-center justify-center" role="status" aria-label="Updating results">
+          <span class="h-3.5 w-3.5 animate-spin rounded-full border-[1.5px] border-slate-200 border-t-slate-600" aria-hidden="true"></span>
+        </span>
+      </div>
+    </div>
+
+    <div class="mt-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <fieldset class="min-w-0">
+        <legend class="sr-only">Filter by category</legend>
+        <div class="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 py-1 no-scrollbar sm:mx-0 sm:flex-wrap sm:px-0">
+          {# Each radio lives inside its own label so the checked styling can never
+             leak onto neighbouring pills via a sibling selector. #}
+          {% for category in categories %}
+          <label class="relative inline-flex h-8 shrink-0 cursor-pointer select-none items-center whitespace-nowrap rounded-full border border-transparent px-3.5 text-[13px] font-medium leading-none text-slate-600 transition-colors hover:bg-white hover:text-slate-900 has-[:checked]:border-slate-900 has-[:checked]:bg-slate-900 has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-slate-900/30 has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-[#F8FAFC]">
+            <input
+              type="radio"
+              name="category"
+              value="{{ category }}"
+              class="sr-only"
+              {% if category == active_category %}checked{% endif %}
+              hx-get="/partials/table"
+              hx-trigger="change"
+              hx-target="#api-table-body"
+              hx-swap="innerHTML"
+              hx-include="#directory-controls"
+              hx-sync="#directory-controls:replace"
+              hx-indicator="#search-status"
+            >
+            {{ category }}
+          </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+
+      <div class="flex shrink-0 items-center justify-between gap-3 lg:justify-end">
+        <label for="no-cc-toggle" class="cursor-pointer select-none whitespace-nowrap text-[13px] font-medium text-slate-600">No Credit Card Required</label>
+        <input
+          type="checkbox"
+          id="no-cc-toggle"
+          name="no_cc"
+          value="true"
+          role="switch"
+          class="peer sr-only"
+          {% if no_cc %}checked{% endif %}
+          hx-get="/partials/table"
+          hx-trigger="change"
+          hx-target="#api-table-body"
+          hx-swap="innerHTML"
+          hx-include="#directory-controls"
+          hx-sync="#directory-controls:replace"
+          hx-indicator="#search-status"
+        >
+        <label for="no-cc-toggle" class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full bg-slate-200 transition-colors duration-150 after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-transform after:content-[''] peer-checked:bg-slate-900 peer-checked:after:translate-x-4 peer-focus-visible:ring-2 peer-focus-visible:ring-slate-900/30 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-[#F8FAFC]">
+          <span class="sr-only">Only show SaaS tools with no credit card required</span>
+        </label>
+      </div>
+    </div>
+  </form>
+</section>
+
+<section id="directory" class="mx-auto max-w-7xl scroll-mt-24 px-4 pb-10 sm:px-6 lg:px-8" aria-labelledby="directory-heading">
+  <h2 id="directory-heading" class="sr-only">SaaS directory</h2>
+
+  <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[1080px] border-collapse text-left align-middle">
+        <thead>
+          <tr class="border-b border-slate-200 bg-slate-50/80">
+            <th scope="col" class="py-3 pl-5 pr-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">Tool Name</th>
+            <th scope="col" class="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">Category</th>
+            <th scope="col" class="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">Free Tier Limit</th>
+            <th scope="col" class="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">Paid Starts At</th>
+            <th scope="col" class="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">Credit Card Required</th>
+            <th scope="col" class="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">Last Verified</th>
+            <th scope="col" class="py-3 pl-3 pr-5 text-right text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">Action</th>
+          </tr>
+        </thead>
+        <tbody id="api-table-body" class="divide-y divide-slate-100">
+          {% set oob = false %}
+          {% include "partials/table_rows.html" %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <p id="results-announcement" class="sr-only" role="status" aria-live="polite">{{ count }} {{ 'SaaS tool' if count == 1 else 'SaaS tools' }} found</p>
+</section>
+{% endblock %}
+
+{% block footer %}
+<footer class="border-t border-slate-200 bg-white">
+  <div class="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
+    <p class="text-xs leading-5 text-slate-500">Showing <span id="result-count" class="font-medium tabular-nums text-slate-700">{{ count }}</span> <span id="result-noun">{{ 'free-tier SaaS tool' if count == 1 else 'free-tier SaaS tools' }}</span> · Last global audit 2 days ago · Built for solo devs &amp; builders.</p>
+  </div>
+</footer>
+{% endblock %}
