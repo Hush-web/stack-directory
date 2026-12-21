@@ -112,9 +112,11 @@ def test_home_returns_full_directory(client: TestClient):
     pass_tools = [tool for tool in data.list_tools() if tool.has_pass]
     assert {tool.slug for tool in pass_tools} == {"resend", "supabase", "uploadcare"}
     assert body.count("7-Day Pass Available") >= len(pass_tools)
-    assert "Video Demo" in body
+    # Curated seeds ship without placeholder demo videos; the badge appears only
+    # after a founder adds a real YouTube demo to an approved listing.
+    assert "Video Demo" not in body
     demo_tools = [tool for tool in data.list_tools() if tool.has_demo]
-    assert {tool.slug for tool in demo_tools} == {"resend", "supabase", "uploadcare"}
+    assert demo_tools == []
 
     # Time-limited trials carry a subtle Trial badge; standing free tiers don't.
     trial_tools = [tool for tool in data.list_tools() if tool.free_tier_kind == "trial"]

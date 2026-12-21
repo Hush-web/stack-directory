@@ -309,29 +309,18 @@ def test_submission_create_validates_and_canonicalises_youtube_url():
     assert "Enter a valid YouTube URL" in str(exc.value)
 
 
-@pytest.mark.parametrize(
-    ("slug", "video_id"),
-    [
-        ("resend", "aqz-KE-bpKQ"),
-        ("supabase", "M7lc1UVf-VE"),
-        ("uploadcare", "aqz-KE-bpKQ"),
-    ],
-)
-def test_pass_tool_detail_embeds_youtube_nocookie_player(client: TestClient, slug: str, video_id: str):
+@pytest.mark.parametrize("slug", PASS_SLUGS)
+def test_seeded_pass_tools_ship_without_placeholder_demo(client: TestClient, slug: str):
+    tool = data.get_tool(slug)
+    assert tool.youtube_url is None
+    assert tool.has_demo is False
+
     body = client.get(f"/tools/{slug}").text
     assert "Demo &amp; Screenshots" in body
     assert 'id="demo"' in body
-    assert f'src="https://www.youtube-nocookie.com/embed/{video_id}"' in body
-    assert 'class="absolute inset-0 h-full w-full"' in body
-    assert 'class="relative aspect-video w-full"' in body
-    assert 'loading="lazy"' in body
-    assert f'title="{data.get_tool(slug).name} video demo"' in body
-    assert "allowfullscreen" in body
-    # The demo plays inline; the visitor is never redirected to YouTube.
-    assert "youtube.com/watch" not in body
-    assert "youtu.be/" not in body
-    assert "youtube.com/shorts" not in body
-    assert 'target="_blank"' not in body.split('id="demo"')[1].split("</section>")[0]
+    assert "<iframe" not in body
+    assert "youtube-nocookie.com/embed/" not in body
+    assert "Video Demo" not in body
 
 
 def test_tool_without_demo_has_no_iframe_or_demo_section(client: TestClient):
@@ -1097,15 +1086,21 @@ def test_home_pass_alias_and_combined_filters(client: TestClient):
 
     combined = client.get(
         "/",
-        params={"pass": "true", "demo": "true", "no_cc": "true", "category": "Email"},
+        params={"pass": "true", "no_cc": "true", "category": "Email"},
     )
     assert combined.status_code == 200
     body = combined.text
     assert row_slugs(body) == ["resend"]
     assert re.search(r'<option value="Email"\s+selected', body)
     assert re.search(r'name="pass"\s+value="true"\s+class="sr-only"\s+checked', body)
-    assert re.search(r'name="demo"\s+value="true"\s+class="sr-only"\s+checked', body)
     assert re.search(r'name="no_cc"\s+value="true"\s+role="switch"\s+class="sr-only"\s+checked', body)
+
+    # The Has Demo tab stays wired but is empty until a founder adds a video.
+    demo_only = client.get("/", params={"demo": "true"})
+    assert demo_only.status_code == 200
+    assert row_slugs(demo_only.text) == []
+    assert re.search(r'name="demo"\s+value="true"\s+class="sr-only"\s+checked', demo_only.text)
+    assert "No SaaS tools match your filters" in demo_only.text
 
 
 @pytest.mark.parametrize(
@@ -1113,9 +1108,9 @@ def test_home_pass_alias_and_combined_filters(client: TestClient):
     [
         ({"pass": "true"}, PASS_SLUGS),
         ({"pass": "false"}, [tool.slug for tool in data.list_tools()]),
-        ({"demo": "true"}, PASS_SLUGS),
-        ({"demo": "true", "pass": "true"}, PASS_SLUGS),
-        ({"demo": "true", "pass": "true", "no_cc": "true"}, PASS_SLUGS),
+        ({"demo": "true"}, []),
+        ({"demo": "true", "pass": "true"}, []),
+        ({"demo": "true", "pass": "true", "no_cc": "true"}, []),
         ({"pass": "true", "category": "Email"}, ["resend"]),
         ({"pass": "true", "category": "Database"}, ["supabase"]),
         ({"pass": "true", "category": "Storage"}, ["uploadcare"]),
@@ -1124,8 +1119,8 @@ def test_home_pass_alias_and_combined_filters(client: TestClient):
         ({"pass": "true", "q": "email"}, ["resend"]),
         ({"pass": "true", "q": "upload"}, ["uploadcare"]),
         ({"pass": "true", "q": "no-such-pass"}, []),
-        ({"demo": "true", "category": "Email"}, ["resend"]),
-        ({"demo": "true", "q": "supabase"}, ["supabase"]),
+        ({"demo": "true", "category": "Email"}, []),
+        ({"demo": "true", "q": "supabase"}, []),
     ],
 )
 def test_partial_pass_and_demo_filters_compose(client: TestClient, params: dict[str, str], expected: list[str]):
@@ -1144,9 +1139,9 @@ def test_partial_pass_and_demo_filters_compose(client: TestClient, params: dict[
         # "pass" prefix-matches Clerk's "passkeys" tag, so Clerk joins the pass tools.
         ("free pass", ["resend", "supabase", "clerk", "uploadcare"]),
         ("pass", ["resend", "supabase", "clerk", "uploadcare"]),
-        ("demo", PASS_SLUGS),
-        ("video demo", PASS_SLUGS),
-        ("walkthrough", PASS_SLUGS),
+        ("demo", []),
+        ("video demo", []),
+        ("walkthrough", []),
     ],
 )
 def test_search_tokens_find_pass_and_demo_tools(client: TestClient, query: str, expected: list[str]):
